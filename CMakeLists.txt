@@ -8,9 +8,7 @@ project(alpha C)
 
 add_subdirectory(external)
 
-add_subdirectory(aem-compiler)
-add_subdirectory(aem-studio)
-add_subdirectory(alpha-zero)
-add_subdirectory(amp-machine)
-add_subdirectory(libaem)
+add_subdirectory(aem)
+add_subdirectory(alphazero)
+add_subdirectory(amp)
 add_subdirectory(util)

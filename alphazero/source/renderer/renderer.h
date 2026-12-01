@@ -1,0 +1,18 @@
+#pragma once
+
+#include <cglm/types.h>
+
+#include <stdbool.h>
+#include <stdint.h>
+
+struct AMPMap;
+struct Preferences;
+
+bool load_renderer(const struct AMPMap* map,
+                   struct Preferences* preferences,
+                   uint32_t screen_width,
+                   uint32_t screen_height);
+void free_renderer();
+
+void renderer_on_screen_resize(uint32_t screen_width, uint32_t screen_height);
+void render_frame();
