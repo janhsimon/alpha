@@ -8,7 +8,12 @@ struct MPRData
 
   struct
   {
-    float min[3], max[3];
+    struct
+    {
+      float position[3], normal[3];
+      float uv[2];
+    } vertices[24];
+
     float color[3];
   }* blocks;
 };

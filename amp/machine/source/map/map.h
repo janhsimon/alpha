@@ -17,6 +17,7 @@ void map_get_block_triangle_positions(uint32_t block_index, uint32_t triangle_in
 void map_get_block_color(uint32_t block_index, vec3 color);
 void map_set_block_color(uint32_t block_index, vec3 color);
 void map_get_block_bbox(uint32_t block_index, vec3 min, vec3 max);
+void map_get_block_vertices(uint32_t block_index, vec3 positions[24], vec3 normals[24], vec2 uvs[24]);
 void map_get_block_center(uint32_t block_index, vec3 center);
 
 void map_deselect_block(uint32_t block_index);
@@ -60,5 +61,6 @@ void map_scale_selection(vec3 new_min, vec3 new_max);
 void map_rotate_selection(float degrees);
 
 void map_add_block(vec3 min, vec3 max); // In worldspace
+void map_add_block_vertices(vec3 positions[24], vec3 normals[24], vec2 uvs[24]);
 void map_duplicate_selection();
 void map_delete_selection();

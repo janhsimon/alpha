@@ -90,6 +90,17 @@ void map_get_block_bbox(uint32_t block_index, vec3 min, vec3 max)
   }
 }
 
+void map_get_block_vertices(uint32_t block_index, vec3 positions[24], vec3 normals[24], vec2 uvs[24])
+{
+  struct BlockVertices* block_vertices = util_get_vector_element(vertices, block_index);
+  for (uint32_t vertex_index = 0; vertex_index < 24; ++vertex_index)
+  {
+    glm_vec3_copy(block_vertices->vertices[vertex_index].position, positions[vertex_index]);
+    glm_vec3_copy(block_vertices->vertices[vertex_index].normal, normals[vertex_index]);
+    glm_vec2_copy(block_vertices->vertices[vertex_index].uv, uvs[vertex_index]);
+  }
+}
+
 void map_get_block_center(uint32_t block_index, vec3 center)
 {
   vec3 min, max;
@@ -912,6 +923,19 @@ void map_add_block(vec3 min, vec3 max)
 {
   add_empty_block();
   set_block(util_get_vector_element_count(blocks) - 1, min, max);
+}
+
+void map_add_block_vertices(vec3 positions[24], vec3 normals[24], vec2 uvs[24])
+{
+  add_empty_block();
+  struct BlockVertices* block_vertices = util_get_vector_element(vertices, util_get_vector_element_count(blocks) - 1);
+
+  for (uint32_t vertex_index = 0; vertex_index < 24; ++vertex_index)
+  {
+    glm_vec3_copy(positions[vertex_index], block_vertices->vertices[vertex_index].position);
+    glm_vec3_copy(normals[vertex_index], block_vertices->vertices[vertex_index].normal);
+    glm_vec2_copy(uvs[vertex_index], block_vertices->vertices[vertex_index].uv);
+  }
 }
 
 void map_duplicate_selection()

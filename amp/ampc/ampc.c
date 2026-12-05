@@ -1,5 +1,7 @@
 #include "header.h"
 
+#include "config.h"
+
 #include <mpr/mpr.h>
 #include <util/util.h>
 
@@ -11,50 +13,89 @@
 #include <stdbool.h>
 #include <stdlib.h>
 
-static void process_quad(FILE* output_file, vec3 a, vec3 b, vec3 c, vec3 d)
+static void
+write_quad(FILE* output_file, vec3 a, vec3 b, vec3 c, vec3 d, vec2 uv_a, vec2 uv_b, vec2 uv_c, vec2 uv_d, vec3 normal)
 {
-  vec3 tangent, bitangent;
-  glm_vec3_sub(b, a, tangent);
-  glm_vec3_sub(c, a, bitangent);
+  static uint32_t quad_counter = 0;
 
-  vec3 normal;
-  glm_vec3_cross(tangent, bitangent, normal);
+  vec3 edge1, edge2;
+  vec2 duv1, duv2;
 
-  glm_vec3_cross(normal, tangent, bitangent);
+  glm_vec3_sub(b, a, edge1);
+  glm_vec3_sub(c, a, edge2);
+
+  glm_vec2_sub(uv_b, uv_a, duv1);
+  glm_vec2_sub(uv_c, uv_a, duv2);
+
+  float f = 1.0f / (duv1[0] * duv2[1] - duv2[0] * duv1[1]);
+
+  vec3 tangent;
+  glm_vec3_scale(edge1, duv2[1], tangent);
+  glm_vec3_muladds(edge2, -duv1[1], tangent);
+  glm_vec3_scale(tangent, f, tangent);
+
+  // Gram-Schmidt orthogonalization
+  vec3 temp;
+  glm_vec3_scale(normal, glm_vec3_dot(normal, tangent), temp);
+  glm_vec3_sub(tangent, temp, tangent);
+
+  glm_vec3_normalize(tangent);
 
   glm_vec3_normalize(normal);
-  glm_vec3_normalize(tangent);
-  glm_vec3_normalize(bitangent);
 
-  vec2 uvs[4];
-  glm_vec3_copy((vec2){ 0.0f, 0.0f }, uvs[0]);
-  glm_vec3_copy((vec2){ 0.0f, 3.0f }, uvs[1]);
-  glm_vec3_copy((vec2){ 3.0f, 3.0f }, uvs[2]);
-  glm_vec3_copy((vec2){ 3.0f, 0.0f }, uvs[3]);
+  vec3 bitangent;
+  glm_vec3_cross(normal, tangent, bitangent);
 
   fwrite(a, sizeof(vec3), 1, output_file);
-  fwrite(normal, sizeof(normal), 1, output_file);
+  fwrite(normal, sizeof(vec3), 1, output_file);
   fwrite(tangent, sizeof(tangent), 1, output_file);
   fwrite(bitangent, sizeof(bitangent), 1, output_file);
-  fwrite(uvs[0], sizeof(*uvs), 1, output_file);
+  fwrite(uv_a, sizeof(uv_a), 1, output_file);
 
   fwrite(b, sizeof(vec3), 1, output_file);
-  fwrite(normal, sizeof(normal), 1, output_file);
+  fwrite(normal, sizeof(vec3), 1, output_file);
   fwrite(tangent, sizeof(tangent), 1, output_file);
   fwrite(bitangent, sizeof(bitangent), 1, output_file);
-  fwrite(uvs[1], sizeof(*uvs), 1, output_file);
+  fwrite(uv_b, sizeof(uv_b), 1, output_file);
 
   fwrite(c, sizeof(vec3), 1, output_file);
-  fwrite(normal, sizeof(normal), 1, output_file);
+  fwrite(normal, sizeof(vec3), 1, output_file);
   fwrite(tangent, sizeof(tangent), 1, output_file);
   fwrite(bitangent, sizeof(bitangent), 1, output_file);
-  fwrite(uvs[2], sizeof(*uvs), 1, output_file);
+  fwrite(uv_c, sizeof(uv_c), 1, output_file);
 
   fwrite(d, sizeof(vec3), 1, output_file);
-  fwrite(normal, sizeof(normal), 1, output_file);
+  fwrite(normal, sizeof(vec3), 1, output_file);
   fwrite(tangent, sizeof(tangent), 1, output_file);
   fwrite(bitangent, sizeof(bitangent), 1, output_file);
-  fwrite(uvs[3], sizeof(*uvs), 1, output_file);
+  fwrite(uv_d, sizeof(uv_d), 1, output_file);
+
+#ifdef PRINT_QUADS
+  if (PRINT_QUAD_COUNT == 0 || quad_counter < PRINT_QUAD_COUNT)
+  {
+    printf("Quad #%u:\n", quad_counter++);
+
+    printf("\tVertex #0:\n");
+    printf("\t\tPosition: [ %f, %f, %f ]\n", a[0], a[1], a[2]);
+    printf("\t\tUV: [ %f, %f ]\n", uv_a[0], uv_a[1]);
+
+    printf("\tVertex #1:\n");
+    printf("\t\tPosition: [ %f, %f, %f ]\n", b[0], b[1], b[2]);
+    printf("\t\tUV: [ %f, %f ]\n", uv_b[0], uv_b[1]);
+
+    printf("\tVertex #2:\n");
+    printf("\t\tPosition: [ %f, %f, %f ]\n", c[0], c[1], c[2]);
+    printf("\t\tUV: [ %f, %f ]\n", uv_c[0], uv_c[1]);
+
+    printf("\tVertex #3:\n");
+    printf("\t\tPosition: [ %f, %f, %f ]\n", d[0], d[1], d[2]);
+    printf("\t\tUV: [ %f, %f ]\n", uv_d[0], uv_d[1]);
+
+    printf("\tNormal: [ %f, %f, %f ]\n", normal[0], normal[1], normal[2]);
+    printf("\tTangent: [ %f, %f, %f ]\n", tangent[0], tangent[1], tangent[2]);
+    printf("\tBitangent: [ %f, %f, %f ]\n", bitangent[0], bitangent[1], bitangent[2]);
+  }
+#endif
 }
 
 static bool compile_file(char* filepath)
@@ -114,26 +155,24 @@ static bool compile_file(char* filepath)
   // Vertex block
   for (uint32_t block_index = 0; block_index < mpr_data.block_count; ++block_index)
   {
-    vec3 min, max;
-    glm_vec3_copy(mpr_data.blocks[block_index].min, min);
-    glm_vec3_copy(mpr_data.blocks[block_index].max, max);
+    for (uint32_t quad_index = 0; quad_index < 6; ++quad_index)
+    {
+      vec3 position, normal;
+      vec2 uv;
 
-    vec3 vertices[8];
-    glm_vec3_copy((vec3){ min[0], min[1], min[2] }, vertices[0]);
-    glm_vec3_copy((vec3){ min[0], max[1], min[2] }, vertices[1]);
-    glm_vec3_copy((vec3){ max[0], max[1], min[2] }, vertices[2]);
-    glm_vec3_copy((vec3){ max[0], min[1], min[2] }, vertices[3]);
-    glm_vec3_copy((vec3){ min[0], min[1], max[2] }, vertices[4]);
-    glm_vec3_copy((vec3){ min[0], max[1], max[2] }, vertices[5]);
-    glm_vec3_copy((vec3){ max[0], max[1], max[2] }, vertices[6]);
-    glm_vec3_copy((vec3){ max[0], min[1], max[2] }, vertices[7]);
+      const uint32_t a_index = quad_index * 4 + 0;
+      const uint32_t b_index = quad_index * 4 + 1;
+      const uint32_t c_index = quad_index * 4 + 2;
+      const uint32_t d_index = quad_index * 4 + 3;
 
-    process_quad(output_file, vertices[0], vertices[1], vertices[2], vertices[3]); // Front
-    process_quad(output_file, vertices[4], vertices[5], vertices[1], vertices[0]); // Left
-    process_quad(output_file, vertices[7], vertices[6], vertices[5], vertices[4]); // Back
-    process_quad(output_file, vertices[3], vertices[2], vertices[6], vertices[7]); // Right
-    process_quad(output_file, vertices[1], vertices[5], vertices[6], vertices[2]); // Top
-    process_quad(output_file, vertices[0], vertices[4], vertices[7], vertices[3]); // Bottom
+      write_quad(output_file, mpr_data.blocks[block_index].vertices[a_index].position,
+                 mpr_data.blocks[block_index].vertices[b_index].position,
+                 mpr_data.blocks[block_index].vertices[c_index].position,
+                 mpr_data.blocks[block_index].vertices[d_index].position,
+                 mpr_data.blocks[block_index].vertices[a_index].uv, mpr_data.blocks[block_index].vertices[b_index].uv,
+                 mpr_data.blocks[block_index].vertices[c_index].uv, mpr_data.blocks[block_index].vertices[d_index].uv,
+                 mpr_data.blocks[block_index].vertices[a_index].normal);
+    }
   }
 
   // Index block

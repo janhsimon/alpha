@@ -23,11 +23,16 @@ bool write_map(const char* filepath)
 
   for (uint32_t block_index = 0; block_index < block_count; ++block_index)
   {
-    vec3 min, max;
-    map_get_block_bbox(block_index, min, max);
+    vec3 positions[24], normals[24];
+    vec2 uvs[24];
+    map_get_block_vertices(block_index, positions, normals, uvs);
 
-    fwrite(&min, sizeof(min), 1, output_file);
-    fwrite(&max, sizeof(max), 1, output_file);
+    for (uint32_t vertex_index = 0; vertex_index < 24; ++vertex_index)
+    {
+      fwrite(&positions[vertex_index], sizeof(positions[vertex_index]), 1, output_file);
+      fwrite(&normals[vertex_index], sizeof(normals[vertex_index]), 1, output_file);
+      fwrite(&uvs[vertex_index], sizeof(uvs[vertex_index]), 1, output_file);
+    }
 
     vec3 color;
     map_get_block_color(block_index, color);

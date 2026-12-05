@@ -1,5 +1,7 @@
 #include "amp.h"
 
+#include <cglm/vec3.h>
+
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -134,4 +136,21 @@ void* amp_get_index_buffer(const struct AMPMap* map)
 uint32_t amp_get_index_count(const struct AMPMap* map)
 {
   return map->header.index_count;
+}
+
+uint32_t amp_get_triangle_count(const struct AMPMap* map)
+{
+  return map->header.index_count / 3;
+}
+
+void amp_get_triangle(const struct AMPMap* map, uint32_t triangle_index, float a[3], float b[3], float c[3], float n[3])
+{
+  const uint32_t i0 = map->index_buffer[triangle_index * 3 + 0];
+  const uint32_t i1 = map->index_buffer[triangle_index * 3 + 1];
+  const uint32_t i2 = map->index_buffer[triangle_index * 3 + 2];
+
+  glm_vec3_copy(map->vertex_buffer[i0].position, a);
+  glm_vec3_copy(map->vertex_buffer[i1].position, b);
+  glm_vec3_copy(map->vertex_buffer[i2].position, c);
+  glm_vec3_copy(map->vertex_buffer[i0].normal, n);
 }
