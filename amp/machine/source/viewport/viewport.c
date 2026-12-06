@@ -512,4 +512,6 @@ void viewport_render(const struct Viewport* viewport)
 
     glEnable(GL_DEPTH_TEST);
   }
+
+  viewport_framebuffer_finish_rendering(viewport->framebuffer);
 }
