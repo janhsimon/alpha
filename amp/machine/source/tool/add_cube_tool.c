@@ -18,7 +18,7 @@ static vec3 bbox_from, bbox_to; // Bounding box of new cube in world space
 
 void add_cube_tool_on_tool_activate()
 {
-  map_deselect_all_blocks();
+  map_deselect_all_elements();
 }
 
 bool add_cube_tool_on_mouse_button_pressed(struct Viewport* viewport, enum MouseButton button, vec2 mouse_position)
@@ -28,11 +28,6 @@ bool add_cube_tool_on_mouse_button_pressed(struct Viewport* viewport, enum Mouse
   // Consume the event if we are actively adding a new cube
   // Otherwise do not consume the event to enable camera behavior
   return is_adding;
-}
-
-bool add_cube_tool_on_mouse_button_clicked(struct Viewport* viewport, enum MouseButton button, vec2 mouse_position)
-{
-  return false;
 }
 
 bool add_cube_tool_on_mouse_moved(struct Viewport* viewport, vec2 mouse_position)
@@ -154,7 +149,7 @@ bool add_cube_tool_on_mouse_drag_finished(struct Viewport* viewport, enum MouseB
   add_cube_tool_get_bbox(bbox_min, bbox_max);
 
   map_add_block(bbox_min, bbox_max);
-  map_select_block(map_get_last_added_block_index());
+  map_select_element(map_get_last_added_element_index());
 
   activate_tool(Tool_Scale);
 

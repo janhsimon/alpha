@@ -21,16 +21,22 @@ set(SOURCE
   source/gui/main_menu.c
   source/gui/main_menu.h
 
+  source/map/block_renderer.c
+  source/map/block_renderer.h
+
+  source/map/entity_renderer.c
+  source/map/entity_renderer.h
+
   source/map/map.c
   source/map/map.h
 
   source/map/map_data.h
-
-  source/map/map_renderer.c
-  source/map/map_renderer.h
   
   source/tool/add_cube_tool.c
   source/tool/add_cube_tool.h
+
+  source/tool/add_entity_tool.c
+  source/tool/add_entity_tool.h
 
   source/tool/camera_behavior.c
   source/tool/camera_behavior.h
@@ -79,6 +85,9 @@ set(SOURCE
   shaders/block.vert.glsl
   shaders/block_wireframe.frag.glsl
   shaders/block_lit.frag.glsl
+
+  shaders/entity.vert.glsl
+  shaders/entity_wireframe.frag.glsl
 )
 
 set(DEPENDENCIES

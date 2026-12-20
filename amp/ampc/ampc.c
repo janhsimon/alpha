@@ -199,6 +199,24 @@ static bool compile_file(char* filepath)
     }
   }
 
+  // Entity block
+  for (uint32_t entity_index = 0; entity_index < mpr_data.entity_count; ++entity_index)
+  {
+    fwrite(mpr_data.entities[entity_index].position, sizeof(mpr_data.entities[entity_index].position), 1, output_file);
+    fwrite(mpr_data.entities[entity_index].id, sizeof(mpr_data.entities[entity_index].id), 1, output_file);
+
+#ifdef PRINT_ENTITIES
+    if (PRINT_ENTITY_COUNT == 0 || entity_index < PRINT_ENTITY_COUNT)
+    {
+      printf("Entity #%u:\n", entity_index);
+
+      printf("\tPosition: [ %f, %f, %f ]\n", mpr_data.entities[entity_index].position[0],
+             mpr_data.entities[entity_index].position[1], mpr_data.entities[entity_index].position[2]);
+      printf("\tID: '%s'\n", mpr_data.entities[entity_index].id);
+    }
+#endif
+  }
+
   fclose(output_file);
 
   free(path);

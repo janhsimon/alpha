@@ -4,7 +4,8 @@
 
 struct MPRData
 {
-  uint32_t block_count;
+  // Header
+  uint32_t block_count, entity_count;
 
   struct
   {
@@ -16,6 +17,12 @@ struct MPRData
 
     float color[3];
   }* blocks;
+
+  struct
+  {
+    float position[3];
+    char id[128];
+  }* entities;
 };
 
 enum MPRLoadResult

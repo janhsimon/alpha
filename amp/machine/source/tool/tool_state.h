@@ -7,6 +7,7 @@
 enum Tool
 {
   Tool_AddCube,
+  Tool_AddEntity,
   Tool_Scale,
   Tool_Rotate,
   Tool_EditVertex,
@@ -18,7 +19,9 @@ void init_tool_state();
 enum Tool get_active_tool();
 void get_last_selection_bbox(vec3 from, vec3 to);
 bool get_texture_lock();
+char* get_active_entity_id();
 
 void activate_tool(enum Tool tool);
 void set_last_selection_bbox(vec3 from, vec3 to);
 void set_texture_lock(bool lock);
+void set_active_entity_id(char entity_id[128]);

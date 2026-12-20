@@ -5,8 +5,10 @@
 #include "grid.h"
 #include "gui/gui.h"
 #include "input.h"
-#include "map/map_renderer.h"
+#include "map/block_renderer.h"
+#include "map/entity_renderer.h"
 #include "tool/add_cube_tool.h"
+#include "tool/add_entity_tool.h"
 #include "tool/camera_behavior.h"
 #include "tool/move_behavior.h"
 #include "tool/rotate_tool.h"
@@ -101,6 +103,10 @@ void viewport_on_mouse_button_pressed(struct Viewport* viewport, enum MouseButto
     {
       event_consumed = add_cube_tool_on_mouse_button_pressed(viewport, button, mouse_position);
     }
+    else if (active_tool == Tool_AddEntity)
+    {
+      event_consumed = add_entity_tool_on_mouse_button_pressed(viewport, button, mouse_position);
+    }
     else
     {
       if (active_tool == Tool_Scale)
@@ -135,7 +141,11 @@ void viewport_on_mouse_button_clicked(struct Viewport* viewport, enum MouseButto
   if (viewport->type != ViewportType_Perspective)
   {
     const enum Tool active_tool = get_active_tool();
-    if (active_tool == Tool_Scale)
+    if (active_tool == Tool_AddEntity)
+    {
+      add_entity_tool_on_mouse_button_clicked(viewport, button, mouse_position);
+    }
+    else if (active_tool == Tool_Scale)
     {
       scale_tool_on_mouse_button_clicked(viewport, button, mouse_position);
     }
@@ -171,6 +181,13 @@ void viewport_on_mouse_moved(struct Viewport* viewport, vec2 mouse_position)
       input_use_default_cursor();
     }
   }
+  else if (active_tool == Tool_AddEntity)
+  {
+    if (!add_entity_tool_on_mouse_moved(viewport, mouse_position))
+    {
+      input_use_default_cursor();
+    }
+  }
   else
   {
     bool event_consumed = false;
@@ -180,7 +197,7 @@ void viewport_on_mouse_moved(struct Viewport* viewport, vec2 mouse_position)
     }
     else if (active_tool == Tool_Rotate)
     {
-      event_consumed = scale_tool_on_mouse_moved(viewport, mouse_position);
+      event_consumed = rotate_tool_on_mouse_moved(viewport, mouse_position);
     }
 
     if (!event_consumed)
@@ -217,6 +234,10 @@ void viewport_on_mouse_dragged(struct Viewport* viewport, enum MouseButton butto
     if (active_tool == Tool_AddCube)
     {
       event_consumed = add_cube_tool_on_mouse_dragged(viewport, button, mouse_position);
+    }
+    else if (active_tool == Tool_AddEntity)
+    {
+      event_consumed = add_entity_tool_on_mouse_dragged(viewport, button, mouse_position);
     }
     else
     {
@@ -337,6 +358,10 @@ void viewport_on_mouse_drag_finished(struct Viewport* viewport, enum MouseButton
   {
     event_consumed = add_cube_tool_on_mouse_drag_finished(viewport, button, mouse_position);
   }
+  else if (active_tool == Tool_AddEntity)
+  {
+    event_consumed = add_entity_tool_on_mouse_drag_finished(viewport, button, mouse_position);
+  }
 
   if (!event_consumed)
   {
@@ -450,7 +475,8 @@ void viewport_render(const struct Viewport* viewport)
   const bool is_perspective_viewport = (viewport->type == ViewportType_Perspective);
   if (is_perspective_viewport)
   {
-    draw_map(camera, viewport_size, viewproj_matrix, DrawMapMode_Lit);
+    draw_map_blocks(camera, viewport_size, viewproj_matrix, DrawMapBlocksMode_Lit);
+    draw_map_entities(camera, viewport_size, viewproj_matrix, DrawMapEntitiesMode_Lit);
 
     glDepthMask(GL_FALSE);
 
@@ -489,7 +515,8 @@ void viewport_render(const struct Viewport* viewport)
       draw_grid(worldviewproj_matrix, fade_edges);
     }
 
-    draw_map(camera, viewport_size, viewproj_matrix, DrawMapMode_Wireframe);
+    draw_map_blocks(camera, viewport_size, viewproj_matrix, DrawMapBlocksMode_Wireframe);
+    draw_map_entities(camera, viewport_size, viewproj_matrix, DrawMapEntitiesMode_Wireframe);
 
     // Draw gizmos
     {
@@ -499,6 +526,10 @@ void viewport_render(const struct Viewport* viewport)
       if (active_tool == Tool_AddCube)
       {
         add_cube_tool_draw_gizmo(viewport);
+      }
+      else if (active_tool == Tool_AddEntity)
+      {
+        add_entity_tool_draw_gizmo(viewport);
       }
       else if (active_tool == Tool_Scale)
       {

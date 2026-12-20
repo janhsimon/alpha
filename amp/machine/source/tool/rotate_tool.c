@@ -95,6 +95,23 @@ corners_to_control_points_screen(vec2 viewport_pos, vec2 viewport_size, vec2 in_
   }
 }
 
+static bool should_draw_control_points()
+{
+  uint32_t single_selected_element_index;
+  const enum MapSelectionInfo info = map_get_selection_info(&single_selected_element_index);
+
+  if (info == MapSelectionInfo_None)
+  {
+    return false;
+  }
+  else if (info == MapSelectionInfo_Single)
+  {
+    return map_is_element_block(single_selected_element_index);
+  }
+
+  return true;
+}
+
 bool rotate_tool_on_mouse_button_pressed(struct Viewport* viewport, enum MouseButton button, vec2 mouse_position)
 {
   if (button != MouseButton_Left)
@@ -107,7 +124,7 @@ bool rotate_tool_on_mouse_button_pressed(struct Viewport* viewport, enum MouseBu
   struct Camera* camera = viewport_get_camera(viewport);
 
   // Check control points
-  if (map_has_selection())
+  if (should_draw_control_points())
   {
     vec2 corners[4];
     rotate_tool_calc_selection_corners(camera, corners);
@@ -150,6 +167,7 @@ bool rotate_tool_on_mouse_button_clicked(struct Viewport* viewport, enum MouseBu
   }
 
   // Check for control points
+  if (should_draw_control_points())
   {
     vec2 corners[4];
     rotate_tool_calc_selection_corners(viewport_get_camera(viewport), corners);
@@ -186,7 +204,7 @@ bool rotate_tool_on_mouse_button_clicked(struct Viewport* viewport, enum MouseBu
 bool rotate_tool_on_mouse_moved(struct Viewport* viewport, vec2 mouse_position)
 {
   // Check for corner control points
-  if (map_has_selection())
+  if (should_draw_control_points())
   {
     struct Camera* camera = viewport_get_camera(viewport);
 
@@ -249,7 +267,8 @@ bool rotate_tool_on_mouse_dragged(struct Viewport* viewport, enum MouseButton bu
 
 void rotate_tool_draw_gizmo(const struct Viewport* viewport)
 {
-  if (!map_has_selection())
+  const enum MapSelectionInfo selection_info = map_get_selection_info(NULL);
+  if (selection_info == MapSelectionInfo_None)
   {
     return;
   }
@@ -268,9 +287,13 @@ void rotate_tool_draw_gizmo(const struct Viewport* viewport)
   rotate_tool_calc_selection_corners(camera, corners);
 
   // Draw a dashed rectangle (visible when multiple blocks are selected simultaneously)
-  viewport_gizmo_draw_rect(corners, viewport_size, LineDrawMode_Dashed, (vec3){ 1.0f, 0.0f, 0.0f });
+  if (selection_info == MapSelectionInfo_Multi)
+  {
+    viewport_gizmo_draw_rect(corners, viewport_size, LineDrawMode_Dashed, (vec3){ 1.0f, 0.0f, 0.0f });
+  }
 
   // Draw the control points
+  if (should_draw_control_points())
   {
     vec2 control_points[4];
     rotate_tool_corners_to_control_points_clip(viewport_size, corners, control_points);

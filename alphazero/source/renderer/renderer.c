@@ -235,7 +235,6 @@ void free_renderer()
 
 static void render_shadow_pass()
 {
-
   directional_light_calc_viewproj(preferences, preferences->camera_near, preferences->camera_far);
 
   for (uint32_t cascade_index = 0; cascade_index < 4; ++cascade_index)
@@ -251,12 +250,6 @@ static void render_shadow_pass()
     {
       shadow_pipeline_start_rendering(ShadowPipelineType_Static);
       shadow_pipeline_use_matrices(ShadowPipelineType_Static, GLM_MAT4_IDENTITY, light_view_matrix, light_proj_matrix);
-
-      /*const uint32_t part_count = get_map_part_count();
-      for (uint32_t map_part_index = 0; map_part_index < part_count; ++map_part_index)
-      {
-        render_model(get_map_part(map_part_index), ModelRenderMode_OpaqueMeshesOnly, false);
-      }*/
 
       render_map();
     }
@@ -497,12 +490,6 @@ static void render_forward_pass_late()
       world_pipeline_use_matrices(WorldPipelineType_Static, GLM_MAT4_IDENTITY, view_matrix, proj_matrix);
 
       render_map();
-
-      /*const uint32_t part_count = get_map_part_count();
-      for (uint32_t map_part_index = 0; map_part_index < part_count; ++map_part_index)
-      {
-        render_model(get_map_part(map_part_index), ModelRenderMode_OpaqueMeshesOnly, true);
-      }*/
     }
 
     // Enemies (skinned)
@@ -558,12 +545,6 @@ static void render_forward_pass_late()
       world_pipeline_use_matrices(WorldPipelineType_Static, GLM_MAT4_IDENTITY, view_matrix, proj_matrix);
 
       // render_map();
-
-      /*const uint32_t part_count = get_map_part_count();
-      for (uint32_t map_part_index = 0; map_part_index < part_count; ++map_part_index)
-      {
-        render_model(get_map_part(map_part_index), ModelRenderMode_TransparentMeshesOnly, true);
-      }*/
     }
   }
 

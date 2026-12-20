@@ -1,8 +1,9 @@
 #include "grid.h"
 #include "gui/gui.h"
 #include "input.h"
+#include "map/block_renderer.h"
+#include "map/entity_renderer.h"
 #include "map/map.h"
-#include "map/map_renderer.h"
 #include "reader.h"
 #include "tool/tool_state.h"
 #include "viewport/gizmo.h"
@@ -158,9 +159,15 @@ int main(int argc, char* argv[])
 
   generate_map();
 
-  if (!generate_map_renderer())
+  if (!generate_block_renderer())
   {
-    printf("Failed to generate map renderer\n");
+    printf("Failed to generate block renderer\n");
+    return EXIT_FAILURE;
+  }
+
+  if (!generate_entity_renderer())
+  {
+    printf("Failed to generate entity renderer\n");
     return EXIT_FAILURE;
   }
 
@@ -207,7 +214,8 @@ int main(int argc, char* argv[])
     destroy_viewport(viewports[viewport_index]);
   }
 
-  destroy_map_renderer();
+  destroy_entity_renderer();
+  destroy_block_renderer();
   destroy_map();
   destroy_viewport_gizmo();
   destroy_grid();

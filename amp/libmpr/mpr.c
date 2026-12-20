@@ -32,6 +32,7 @@ enum MPRLoadResult mpr_load(const char* filepath, struct MPRData* mpr_data)
 
   // Read header
   fread(&mpr_data->block_count, sizeof(mpr_data->block_count), 1, file);
+  fread(&mpr_data->entity_count, sizeof(mpr_data->entity_count), 1, file);
 
   // Read block data
   if (mpr_data->block_count > 0)
@@ -44,6 +45,19 @@ enum MPRLoadResult mpr_load(const char* filepath, struct MPRData* mpr_data)
     }
 
     fread(mpr_data->blocks, sizeof(*mpr_data->blocks), mpr_data->block_count, file);
+  }
+
+  // Read entity data
+  if (mpr_data->entity_count > 0)
+  {
+    mpr_data->entities = malloc(sizeof(*mpr_data->entities) * mpr_data->entity_count);
+    if (!mpr_data->entities)
+    {
+      fclose(file);
+      return MPRLoadResult_OutOfMemory;
+    }
+
+    fread(mpr_data->entities, sizeof(*mpr_data->entities), mpr_data->entity_count, file);
   }
 
   fclose(file);

@@ -3,6 +3,7 @@
 #include "grid.h"
 #include "input.h"
 #include "main_menu.h"
+#include "map/map.h"
 #include "tool/tool_state.h"
 #include "viewport/viewport.h"
 
@@ -66,12 +67,12 @@ bool init_gui(struct GLFWwindow* window, void (*file_open_callback)(), void (*fi
 //{
 //   return io->WantCaptureMouse;
 // }
-//
-// bool is_keyboard_consumed()
-//{
-//   return io->WantCaptureKeyboard;
-// }
-//
+
+bool is_keyboard_consumed()
+{
+  return io->WantCaptureKeyboard;
+}
+
 // bool is_mouse_over_guizmo()
 //{
 //   return ImGuizmo_IsOver_Nil();
@@ -259,31 +260,36 @@ void update_gui(struct Viewport* viewports[4])
     igBeginChild_Str("Toolbar", (ImVec2){ toolbar_width, viewport_height }, ImGuiChildFlags_None,
                      ImGuiWindowFlags_None);
 
-    if (toolbar_tool(Tool_AddCube, "##CubeToolbarButton", "Cube", tex_ref, 0, 6, toolbar_width))
+    if (toolbar_tool(Tool_AddCube, "##CubeToolbarButton", "Cube", tex_ref, 0, 7, toolbar_width))
     {
       activate_tool(Tool_AddCube);
     }
 
+    if (toolbar_tool(Tool_AddEntity, "##EntityToolbarButton", "Entity", tex_ref, 1, 7, toolbar_width))
+    {
+      activate_tool(Tool_AddEntity);
+    }
+
     igSeparator();
 
-    if (toolbar_tool(Tool_Scale, "##ScaleToolbarButton", "Scale", tex_ref, 1, 6, toolbar_width))
+    if (toolbar_tool(Tool_Scale, "##ScaleToolbarButton", "Scale", tex_ref, 2, 7, toolbar_width))
     {
       activate_tool(Tool_Scale);
     }
 
-    if (toolbar_tool(Tool_Rotate, "##RotateToolbarButton", "Rotate", tex_ref, 2, 6, toolbar_width))
+    if (toolbar_tool(Tool_Rotate, "##RotateToolbarButton", "Rotate", tex_ref, 3, 7, toolbar_width))
     {
       activate_tool(Tool_Rotate);
     }
 
-    if (toolbar_tool(Tool_EditVertex, "##VertexToolbarButton", "Vertex", tex_ref, 3, 6, toolbar_width))
+    if (toolbar_tool(Tool_EditVertex, "##VertexToolbarButton", "Vertex", tex_ref, 4, 7, toolbar_width))
     {
       activate_tool(Tool_EditVertex);
     }
 
     igSeparator();
 
-    if (toolbar_tool(Tool_ApplyTexture, "##TextureToolbarButton", "Texture", tex_ref, 4, 6, toolbar_width))
+    if (toolbar_tool(Tool_ApplyTexture, "##TextureToolbarButton", "Texture", tex_ref, 5, 7, toolbar_width))
     {
       activate_tool(Tool_ApplyTexture);
     }
@@ -318,6 +324,20 @@ void update_gui(struct Viewport* viewports[4])
   {
     igBeginChild_Str("SidePanel", (ImVec2){ right_width, viewport_height }, ImGuiChildFlags_None,
                      ImGuiWindowFlags_None);
+
+    igText("Entity ID:");
+    igSameLine(0.0f, 0.0f);
+    if (igInputText("##EntityID", get_active_entity_id(), 128, ImGuiInputTextFlags_None, NULL, NULL))
+    {
+      const uint32_t element_count = map_get_element_count();
+      for (uint32_t element_index = 0; element_index < element_count; ++element_index)
+      {
+        if (map_is_element_entity(element_index) && map_is_element_selected(element_index))
+        {
+          map_set_entity_id(element_index, get_active_entity_id());
+        }
+      }
+    }
 
     igEndChild();
   }

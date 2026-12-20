@@ -23,6 +23,7 @@
 #define KEY_ADD_TO_SELECTION GLFW_KEY_LEFT_CONTROL
 #define KEY_SLOW_CAMERA GLFW_KEY_LEFT_SHIFT
 #define KEY_ADD_CUBE_TOOL GLFW_KEY_C
+#define KEY_ADD_ENTITY_TOOL GLFW_KEY_E
 #define KEY_SCALE_TOOL GLFW_KEY_T
 #define KEY_ROTATE_TOOL GLFW_KEY_R
 #define KEY_EDIT_VERTEX_TOOL GLFW_KEY_V
@@ -201,6 +202,11 @@ void input_mouse_scroll_callback(GLFWwindow* window, double x, double y)
 
 void input_key_callback(GLFWwindow* window, int key, int scancode, int action, int mods)
 {
+  if (is_keyboard_consumed())
+  {
+    return;
+  }
+
   if (mods & GLFW_MOD_CONTROL && action == GLFW_PRESS)
   {
     if (key == GLFW_KEY_O)
@@ -329,6 +335,10 @@ void input_key_callback(GLFWwindow* window, int key, int scancode, int action, i
     else if (key == KEY_ADD_CUBE_TOOL)
     {
       activate_tool(Tool_AddCube);
+    }
+    else if (key == KEY_ADD_ENTITY_TOOL)
+    {
+      activate_tool(Tool_AddEntity);
     }
     else if (key == KEY_SCALE_TOOL)
     {

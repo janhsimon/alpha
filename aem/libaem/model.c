@@ -170,7 +170,7 @@ const struct AEMMaterial* aem_get_model_material(const struct AEMModel* model, u
 
 const struct AEMTexture* aem_get_model_textures(const struct AEMModel* model, uint32_t* texture_count)
 {
-   *texture_count = model->header.texture_count;
+  *texture_count = model->header.texture_count;
   return model->textures;
 }
 

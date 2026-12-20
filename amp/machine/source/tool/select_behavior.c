@@ -18,35 +18,35 @@
 static struct Viewport* box_selection_viewport = NULL; // The viewport of the active box selection, if any
 static vec3 box_selection_from, box_selection_to;      // Bounding box of selection rectangle in world space
 
-static bool find_closest_block(struct Viewport* viewport, vec2 mouse_position, uint32_t* block_index)
+static bool find_closest_element(struct Viewport* viewport, vec2 mouse_position, uint32_t* element_index)
 {
   float distance;
 
-  // Prioritize finding selected blocks first
-  if (map_get_closest_block_to(viewport, mouse_position, MapGetClosestBlockSelectionFilter_OnlySelected,
-                               MapGetClosestBlockAreaFilter_All, block_index, &distance) &&
+  // Prioritize finding selected elements first
+  if (map_get_closest_element_to(viewport, mouse_position, ElementSelectionFilter_OnlySelected, BlockAreaFilter_All,
+                                 element_index, &distance) &&
       distance <= SELECTION_RADIUS)
   {
     return true;
   }
 
-  // Then find unselected blocks by their center
-  if (map_get_closest_block_to(viewport, mouse_position, MapGetClosestBlockSelectionFilter_OnlyUnselected,
-                               MapGetClosestBlockAreaFilter_OnlyCenter, block_index, &distance) &&
+  // Then find unselected entities or blocks by their center
+  if (map_get_closest_element_to(viewport, mouse_position, ElementSelectionFilter_OnlyUnselected,
+                                 BlockAreaFilter_OnlyCenter, element_index, &distance) &&
       distance <= SELECTION_RADIUS)
   {
     return true;
   }
 
-  // Then find unselected blocks by their edges
-  if (map_get_closest_block_to(viewport, mouse_position, MapGetClosestBlockSelectionFilter_OnlyUnselected,
-                               MapGetClosestBlockAreaFilter_OnlyEdges, block_index, &distance) &&
+  // Then find unselected entities or blocks by their edges
+  if (map_get_closest_element_to(viewport, mouse_position, ElementSelectionFilter_OnlyUnselected,
+                                 BlockAreaFilter_OnlyEdges, element_index, &distance) &&
       distance <= SELECTION_RADIUS)
   {
     return true;
   }
 
-  // No block found
+  // No element found
   return false;
 }
 
@@ -57,7 +57,7 @@ bool select_behavior_on_mouse_button_pressed(struct Viewport* viewport, enum Mou
     return false;
   }
 
-  uint32_t closest_block_index;
+  uint32_t closest_element_index;
 
   // Handle perspective viewports first
   if (viewport_get_type(viewport) == ViewportType_Perspective)
@@ -66,22 +66,22 @@ bool select_behavior_on_mouse_button_pressed(struct Viewport* viewport, enum Mou
     camera_calc_pick_ray(viewport_get_camera(viewport), mouse_position, ray_origin, ray_direction);
 
     float distance;
-    if (map_pick_block_at(ray_origin, ray_direction, &closest_block_index, &distance))
+    if (map_pick_element_at(ray_origin, ray_direction, &closest_element_index, &distance))
     {
       if (!input_is_add_to_selection_key_down())
       {
-        map_deselect_all_blocks();
-        map_select_block(closest_block_index);
+        map_deselect_all_elements();
+        map_select_element(closest_element_index);
       }
       else
       {
-        if (map_is_block_selected(closest_block_index))
+        if (map_is_element_selected(closest_element_index))
         {
-          map_deselect_block(closest_block_index);
+          map_deselect_element(closest_element_index);
         }
         else
         {
-          map_select_block(closest_block_index);
+          map_select_element(closest_element_index);
         }
       }
     }
@@ -90,7 +90,7 @@ bool select_behavior_on_mouse_button_pressed(struct Viewport* viewport, enum Mou
       // Enables clicks into empty space to deselect everything
       if (!input_is_add_to_selection_key_down())
       {
-        map_deselect_all_blocks();
+        map_deselect_all_elements();
       }
     }
 
@@ -100,21 +100,28 @@ bool select_behavior_on_mouse_button_pressed(struct Viewport* viewport, enum Mou
   // For non-perspective viewports
   {
     // If the mouse is close to a block
-    if (find_closest_block(viewport, mouse_position, &closest_block_index))
+    if (find_closest_element(viewport, mouse_position, &closest_element_index))
     {
-      if (!map_is_block_selected(closest_block_index))
+      if (!map_is_element_selected(closest_element_index))
       {
         if (!input_is_add_to_selection_key_down())
         {
-          map_deselect_all_blocks();
+          map_deselect_all_elements();
+
+          if (map_is_element_entity(closest_element_index))
+          {
+            char id[128];
+            map_get_entity_id(closest_element_index, id);
+            set_active_entity_id(id);
+          }
         }
-        map_select_block(closest_block_index);
+        map_select_element(closest_element_index);
       }
       else
       {
         if (input_is_add_to_selection_key_down())
         {
-          map_deselect_block(closest_block_index);
+          map_deselect_element(closest_element_index);
           return true; // Consume the event, prevent immediate moving/duplication
         }
       }
@@ -132,7 +139,7 @@ bool select_behavior_on_mouse_button_pressed(struct Viewport* viewport, enum Mou
     {
       if (!input_is_add_to_selection_key_down())
       {
-        map_deselect_all_blocks();
+        map_deselect_all_elements();
       }
 
       // Initiate a bounding box selection
@@ -172,9 +179,9 @@ bool select_behavior_on_mouse_moved(struct Viewport* viewport, vec2 mouse_positi
   if (!map_is_mouse_in_selection_bbox(viewport, mouse_position))
   {
     float distance;
-    uint32_t closest_block_index;
-    if (!map_get_closest_block_to(viewport, mouse_position, MapGetClosestBlockSelectionFilter_All,
-                                  MapGetClosestBlockAreaFilter_All, &closest_block_index, &distance))
+    uint32_t closest_element_index;
+    if (!map_get_closest_element_to(viewport, mouse_position, ElementSelectionFilter_All, BlockAreaFilter_All,
+                                    &closest_element_index, &distance))
     {
       return false;
     }
@@ -248,7 +255,7 @@ void select_behavior_on_mouse_drag_finished()
 
   vec3 bbox_min, bbox_max;
   get_bbox(bbox_min, bbox_max);
-  map_select_blocks_in_bbox(bbox_min, bbox_max);
+  map_select_elements_in_bbox(bbox_min, bbox_max);
 
   box_selection_viewport = NULL;
 }
@@ -258,7 +265,7 @@ void select_behavior_draw_gizmo(const struct Viewport* viewport)
   // Draw the wireframe overlay in perspective (ie. 3D) viewports
   if (viewport_get_type(viewport) == ViewportType_Perspective)
   {
-    if (map_has_selection())
+    if (map_get_selection_info(NULL) != MapSelectionInfo_None)
     {
       struct Camera* camera = viewport_get_camera(viewport);
 
@@ -267,16 +274,15 @@ void select_behavior_draw_gizmo(const struct Viewport* viewport)
       camera_calc_proj_matrix(camera, proj);
       glm_mat4_mul(proj, view, viewproj);
 
-      const uint32_t block_count = map_get_block_count();
-      for (uint32_t block_index = 0; block_index < block_count; ++block_index)
+      const uint32_t element_count = map_get_element_count();
+      for (uint32_t element_index = 0; element_index < element_count; ++element_index)
       {
-        if (!map_is_block_selected(block_index))
+        if (!map_is_element_selected(element_index) || !map_is_element_block(element_index))
         {
           continue;
         }
-
         vec3 from, to;
-        map_get_block_bbox(block_index, from, to);
+        map_get_element_bbox(element_index, from, to);
 
         viewport_gizmo_draw_wireframe_cube(from, to, (vec3){ 1.0f, 1.0f, 0.0f }, viewproj);
       }

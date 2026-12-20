@@ -55,5 +55,13 @@ bool read_map(const char* filepath)
     map_set_block_color(block_index, mpr_data.blocks[block_index].color);
   }
 
+  for (uint32_t entity_index = 0; entity_index < mpr_data.entity_count; ++entity_index)
+  {
+    vec3 position;
+    glm_vec3_copy(mpr_data.entities[entity_index].position, position);
+
+    map_add_entity(position, mpr_data.entities[entity_index].id);
+  }
+
   return true;
 }

@@ -4,6 +4,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 struct Vertex
 {
@@ -17,14 +18,16 @@ struct AMPMap
 
   struct
   {
-    uint32_t vertex_count, index_count;
+    uint32_t vertex_count, index_count, entity_count;
   } header;
 
   void* load_time_data; // Load-time data that is released when loading is done
-  // void* run_time_data;  // Run-time data that is kept around after loading is done
+  void* run_time_data;  // Run-time data that is kept around after loading is done
 
   struct Vertex* vertex_buffer;
   uint32_t* index_buffer;
+
+  struct AMPEntity* entities;
 };
 
 enum AMPLoadResult amp_load(const char* filepath, struct AMPMap** map)
@@ -62,6 +65,7 @@ enum AMPLoadResult amp_load(const char* filepath, struct AMPMap** map)
 
   const uint32_t vertex_buffer_size = (*map)->header.vertex_count * AMP_VERTEX_SIZE;
   const uint32_t index_buffer_size = (*map)->header.index_count * AMP_INDEX_SIZE;
+  const uint32_t entities_size = (*map)->header.entity_count * sizeof(struct AMPEntity);
 
   const uint64_t load_time_data_size = vertex_buffer_size + index_buffer_size;
   (*map)->load_time_data = malloc(load_time_data_size);
@@ -73,16 +77,15 @@ enum AMPLoadResult amp_load(const char* filepath, struct AMPMap** map)
 
   fread((*map)->load_time_data, load_time_data_size, 1, (*map)->fp);
 
-  /*const uint32_t run_time_data_size =
-    meshes_size + materials_size + joints_size + animations_size + tracks_size + keyframes_size;
-  (*model)->run_time_data = malloc(run_time_data_size);
-  if (!(*model)->run_time_data)
+  const uint32_t run_time_data_size = entities_size;
+  (*map)->run_time_data = malloc(run_time_data_size);
+  if (!(*map)->run_time_data)
   {
-    fclose((*model)->fp);
-    return AEMModelResult_OutOfMemory;
+    fclose((*map)->fp);
+    return AMPLoadResult_OutOfMemory;
   }
 
-  fread((*model)->run_time_data, run_time_data_size, 1, (*model)->fp);*/
+  fread((*map)->run_time_data, run_time_data_size, 1, (*map)->fp);
 
   // Load-time data
   {
@@ -93,14 +96,14 @@ enum AMPLoadResult amp_load(const char* filepath, struct AMPMap** map)
   }
 
   // Run-time data
-  /*{
-    (*model)->meshes = (struct AEMMesh*)((*model)->run_time_data);
-    (*model)->materials = (struct AEMMaterial*)((uint8_t*)(*model)->meshes + meshes_size);
+  {
+    (*map)->entities = (struct AMPEntity*)((*map)->run_time_data);
+    /*(*model)->materials = (struct AEMMaterial*)((uint8_t*)(*model)->meshes + meshes_size);
     (*model)->joints = (struct AEMJoint*)((uint8_t*)(*model)->materials + materials_size);
     (*model)->animations = (struct Animation*)((uint8_t*)(*model)->joints + joints_size);
     (*model)->tracks = (struct Track*)((uint8_t*)(*model)->animations + animations_size);
-    (*model)->keyframes = (struct Keyframe*)((uint8_t*)(*model)->tracks + tracks_size);
-  }*/
+    (*model)->keyframes = (struct Keyframe*)((uint8_t*)(*model)->tracks + tracks_size);*/
+  }
 
   fclose((*map)->fp);
 
@@ -153,4 +156,15 @@ void amp_get_triangle(const struct AMPMap* map, uint32_t triangle_index, float a
   glm_vec3_copy(map->vertex_buffer[i1].position, b);
   glm_vec3_copy(map->vertex_buffer[i2].position, c);
   glm_vec3_copy(map->vertex_buffer[i0].normal, n);
+}
+
+uint32_t amp_get_entity_count(const struct AMPMap* map)
+{
+  return map->header.entity_count;
+}
+
+void amp_get_entity(const struct AMPMap* map, uint32_t entity_index, float position[3], amp_string id)
+{
+  glm_vec3_copy(map->entities[entity_index].position, position);
+  memcpy(id, map->entities[entity_index].id, sizeof(amp_string));
 }

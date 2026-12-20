@@ -122,6 +122,23 @@ static void calc_control_points_screen(struct Viewport* viewport, vec2 out_contr
   }
 }
 
+static bool should_draw_control_points()
+{
+  uint32_t single_selected_element_index;
+  const enum MapSelectionInfo info = map_get_selection_info(&single_selected_element_index);
+
+  if (info == MapSelectionInfo_None)
+  {
+    return false;
+  }
+  else if (info == MapSelectionInfo_Single)
+  {
+    return map_is_element_block(single_selected_element_index);
+  }
+
+  return true;
+}
+
 bool scale_tool_on_mouse_button_pressed(struct Viewport* viewport, enum MouseButton button, vec2 mouse_position)
 {
   if (button != MouseButton_Left)
@@ -132,7 +149,7 @@ bool scale_tool_on_mouse_button_pressed(struct Viewport* viewport, enum MouseBut
   is_scaling = false;
 
   // Check control points
-  if (map_has_selection())
+  if (should_draw_control_points())
   {
     vec2 control_points[8];
     calc_control_points_screen(viewport, control_points);
@@ -163,6 +180,7 @@ bool scale_tool_on_mouse_button_clicked(struct Viewport* viewport, enum MouseBut
   }
 
   // Check for control points
+  if (should_draw_control_points())
   {
     vec2 control_points[8];
     calc_control_points_screen(viewport, control_points);
@@ -187,7 +205,7 @@ bool scale_tool_on_mouse_button_clicked(struct Viewport* viewport, enum MouseBut
 bool scale_tool_on_mouse_moved(struct Viewport* viewport, vec2 mouse_position)
 {
   // Check for corner control points
-  if (map_has_selection())
+  if (should_draw_control_points())
   {
     vec2 control_points[8];
     calc_control_points_screen(viewport, control_points);
@@ -339,7 +357,8 @@ bool scale_tool_on_mouse_dragged(struct Viewport* viewport, enum MouseButton but
 
 void scale_tool_draw_gizmo(const struct Viewport* viewport)
 {
-  if (!map_has_selection())
+  const enum MapSelectionInfo selection_info = map_get_selection_info(NULL);
+  if (selection_info == MapSelectionInfo_None)
   {
     return;
   }
@@ -355,6 +374,7 @@ void scale_tool_draw_gizmo(const struct Viewport* viewport)
   }
 
   // Draw a dashed rectangle (visible when multiple blocks are selected simultaneously)
+  if (selection_info == MapSelectionInfo_Multi)
   {
     vec2 corners[4];
     calc_selection_corners_clip(camera, corners);
@@ -362,6 +382,7 @@ void scale_tool_draw_gizmo(const struct Viewport* viewport)
   }
 
   // Draw the control points
+  if (should_draw_control_points())
   {
     vec2 control_points[8];
     calc_control_points_clip(viewport_get_camera(viewport), viewport_size, control_points);
