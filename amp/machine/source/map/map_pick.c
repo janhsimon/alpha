@@ -3,6 +3,7 @@
 #include "map.h"
 #include "map_block.h"
 #include "map_data.h"
+#include "map_element.h"
 #include "viewport/camera.h"
 #include "viewport/viewport.h"
 
@@ -159,7 +160,7 @@ static bool ray_intersects_aabb(vec3 origin, vec3 direction, float* distance)
 
       if (t1 > t2)
       {
-        float temp = t1;
+        const float temp = t1;
         t1 = t2;
         t2 = temp;
       }
@@ -178,60 +179,107 @@ static bool ray_intersects_aabb(vec3 origin, vec3 direction, float* distance)
   return true;
 }
 
+static bool
+ray_intersects_sphere(vec3 origin, vec3 direction, vec3 sphere_position, float sphere_radius, float* distance)
+{
+  vec3 oc;
+  glm_vec3_sub(origin, sphere_position, oc);
+
+  const float a = glm_vec3_dot(direction, direction);
+  const float b = 2.0f * glm_vec3_dot(oc, direction);
+  const float c = glm_vec3_dot(oc, oc) - sphere_radius * sphere_radius;
+
+  const float discriminant = b * b - 4.0f * a * c;
+
+  if (discriminant < 0.0f)
+  {
+    return false;
+  }
+
+  const float sqrt_discriminant = sqrtf(discriminant);
+  const float t1 = (-b - sqrt_discriminant) / (2.0f * a);
+  const float t2 = (-b + sqrt_discriminant) / (2.0f * a);
+
+  if (t1 >= 0.0f)
+  {
+    *distance = t1;
+    return true;
+  }
+
+  if (t2 >= 0.0f)
+  {
+    *distance = t2;
+    return true;
+  }
+
+  return false;
+}
+
 bool map_pick_element_at(vec3 ray_origin, vec3 ray_direction, uint32_t* out_element_index, float* out_distance)
 {
   const uint32_t element_count = util_get_vector_element_count(get_current_map()->elements);
   bool element_found = false;
   for (uint32_t element_index = 0; element_index < element_count; ++element_index)
   {
+    bool hit;
+    float distance;
+
     const struct Element* element = util_get_vector_element(get_current_map()->elements, element_index);
-    if (element->type != ElementType_Block)
+    if (element->type == ElementType_Block)
+    {
+      struct BlockVertices* vertices =
+        util_get_vector_element(get_current_map()->block_vertices, element->vertices_index);
+
+      // Find the axes of the block
+      vec3 axis_x, axis_y, axis_z;
+      glm_vec3_sub(vertices->vertices[3].position, vertices->vertices[0].position, axis_x);
+      glm_vec3_sub(vertices->vertices[1].position, vertices->vertices[0].position, axis_y);
+      glm_vec3_sub(vertices->vertices[7].position, vertices->vertices[0].position, axis_z);
+
+      // Transform the mouse ray into the local space of the block
+      vec3 local_origin, local_direction;
+      {
+        vec3 offset;
+        glm_vec3_sub(ray_origin, vertices->vertices[0].position, offset);
+
+        const float len_x = glm_vec3_dot(axis_x, axis_x);
+        const float len_y = glm_vec3_dot(axis_y, axis_y);
+        const float len_z = glm_vec3_dot(axis_z, axis_z);
+
+        local_origin[0] = glm_vec3_dot(offset, axis_x) / len_x;
+        local_origin[1] = glm_vec3_dot(offset, axis_y) / len_y;
+        local_origin[2] = glm_vec3_dot(offset, axis_z) / len_z;
+
+        local_direction[0] = glm_vec3_dot(ray_direction, axis_x) / len_x;
+        local_direction[1] = glm_vec3_dot(ray_direction, axis_y) / len_y;
+        local_direction[2] = glm_vec3_dot(ray_direction, axis_z) / len_z;
+      }
+
+      hit = ray_intersects_aabb(local_origin, local_direction, &distance);
+    }
+    else if (element->type == ElementType_Entity)
+    {
+      vec3 entity_position;
+      glm_vec3_copy(util_get_vector_element(get_current_map()->entity_vertices, element->vertices_index),
+                    entity_position);
+      hit = ray_intersects_sphere(ray_origin, ray_direction, entity_position, 1.0f, &distance);
+    }
+
+    if (!hit)
     {
       continue;
     }
 
-    struct BlockVertices* vertices =
-      util_get_vector_element(get_current_map()->block_vertices, element->vertices_index);
-
-    // Find the axes of the block
-    vec3 axis_x, axis_y, axis_z;
-    glm_vec3_sub(vertices->vertices[3].position, vertices->vertices[0].position, axis_x);
-    glm_vec3_sub(vertices->vertices[1].position, vertices->vertices[0].position, axis_y);
-    glm_vec3_sub(vertices->vertices[7].position, vertices->vertices[0].position, axis_z);
-
-    // Transform the mouse ray into the local space of the block
-    vec3 local_origin, local_direction;
+    if (!element_found)
     {
-      vec3 offset;
-      glm_vec3_sub(ray_origin, vertices->vertices[0].position, offset);
-
-      const float len_x = glm_vec3_dot(axis_x, axis_x);
-      const float len_y = glm_vec3_dot(axis_y, axis_y);
-      const float len_z = glm_vec3_dot(axis_z, axis_z);
-
-      local_origin[0] = glm_vec3_dot(offset, axis_x) / len_x;
-      local_origin[1] = glm_vec3_dot(offset, axis_y) / len_y;
-      local_origin[2] = glm_vec3_dot(offset, axis_z) / len_z;
-
-      local_direction[0] = glm_vec3_dot(ray_direction, axis_x) / len_x;
-      local_direction[1] = glm_vec3_dot(ray_direction, axis_y) / len_y;
-      local_direction[2] = glm_vec3_dot(ray_direction, axis_z) / len_z;
+      element_found = true;
+      *out_distance = distance;
+      *out_element_index = element_index;
     }
-
-    float distance;
-    if (ray_intersects_aabb(local_origin, local_direction, &distance))
+    else if (distance < *out_distance)
     {
-      if (!element_found)
-      {
-        element_found = true;
-        *out_distance = distance;
-        *out_element_index = element_index;
-      }
-      else if (distance < *out_distance)
-      {
-        *out_distance = distance;
-        *out_element_index = element_index;
-      }
+      *out_distance = distance;
+      *out_element_index = element_index;
     }
   }
 
