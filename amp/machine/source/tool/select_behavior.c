@@ -2,7 +2,11 @@
 
 #include "grid.h"
 #include "input.h"
-#include "map/map.h"
+#include "map/map_element.h"
+#include "map/map_entity.h"
+#include "map/map_pick.h"
+#include "map/map_select.h"
+#include "tool_state.h"
 #include "viewport/camera.h"
 #include "viewport/gizmo.h"
 #include "viewport/viewport.h"

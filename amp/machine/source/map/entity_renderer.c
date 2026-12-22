@@ -1,6 +1,9 @@
 #include "entity_renderer.h"
 
 #include "map.h"
+#include "map_element.h"
+#include "map_entity.h"
+#include "map_select.h"
 
 #include <util/util.h>
 

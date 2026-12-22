@@ -3,6 +3,7 @@
 #include <cglm/vec2.h>
 #include <cglm/vec3.h>
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define VERTEX_COUNT_PER_BLOCK 24
@@ -30,4 +31,35 @@ struct Vertex
 struct BlockVertices
 {
   struct Vertex vertices[VERTEX_COUNT_PER_BLOCK];
+};
+
+struct Element
+{
+  enum
+  {
+    ElementType_Block,
+    ElementType_Entity
+  } type;
+
+  bool selected;
+  uint32_t vertices_index;
+
+  union
+  {
+    struct
+    {
+      vec3 color;
+    } block;
+
+    struct
+    {
+      char id[128];
+    } entity;
+  };
+};
+
+struct Map
+{
+  struct Vector* elements;
+  struct Vector *block_vertices, *entity_vertices;
 };

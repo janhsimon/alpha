@@ -1,7 +1,9 @@
 #include "block_renderer.h"
 
-#include "map.h"
+#include "map_block.h"
 #include "map_data.h"
+#include "map_element.h"
+#include "map_select.h"
 #include "viewport/camera.h"
 #include "viewport/gizmo.h"
 
@@ -10,7 +12,6 @@
 #include <glad/gl.h>
 
 static GLuint vertex_array, vertex_buffer, index_buffer;
-
 static GLuint wireframe_shader_program, lit_shader_program;
 
 static struct

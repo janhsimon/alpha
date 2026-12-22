@@ -2,7 +2,7 @@
 
 #include "grid.h"
 #include "gui/gui.h"
-#include "map/map.h"
+#include "map/map_select.h"
 #include "tool/tool_state.h"
 #include "viewport/viewport.h"
 

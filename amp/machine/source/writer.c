@@ -1,6 +1,8 @@
 #include "writer.h"
 
-#include <map/map.h>
+#include <map/map_block.h>
+#include <map/map_element.h>
+#include <map/map_entity.h>
 
 #include <assert.h>
 #include <stdio.h>
@@ -36,7 +38,7 @@ bool write_map(const char* filepath)
 
     vec3 positions[24], normals[24];
     vec2 uvs[24];
-    map_get_block_vertices(element_index, positions, normals, uvs);
+    map_get_block_vertex_data(element_index, positions, normals, uvs);
 
     for (uint32_t vertex_index = 0; vertex_index < 24; ++vertex_index)
     {
