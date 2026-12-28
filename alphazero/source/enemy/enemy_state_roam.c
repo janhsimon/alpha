@@ -298,6 +298,8 @@ void update_enemy_state_roam(struct Enemy* enemy, struct EnemyStateOutput* outpu
   {
     const int random_percentage = rand() % 100;
 
+    enemy->roam_state_data.current_nav_node_index = 0; // To avoid crash
+
     if (random_percentage > 80)
     {
       enter_enemy_state_chase(enemy);
