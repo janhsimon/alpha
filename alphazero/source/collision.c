@@ -303,8 +303,8 @@ bool collide_ray(vec3 from, vec3 to, vec3 hit, vec3 normal)
   const uint32_t tri_count = get_map_collision_triangle_count();
   for (uint32_t tri_index = 0; tri_index < tri_count; ++tri_index)
   {
-    vec3 v0, v1, v2;
-    get_map_collision_triangle(tri_index, v0, v1, v2, normal);
+    vec3 v0, v1, v2, n;
+    get_map_collision_triangle(tri_index, v0, v1, v2, n);
 
     float d;
     if (glm_ray_triangle(from, dir, v0, v1, v2, &d))
@@ -313,6 +313,7 @@ bool collide_ray(vec3 from, vec3 to, vec3 hit, vec3 normal)
       {
         best_d = d;
         contact = true;
+        glm_vec3_copy(n, normal);
       }
     }
   }
