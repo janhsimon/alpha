@@ -1,27 +1,30 @@
 #include "block_renderer.h"
 
-#include "map_block.h"
-#include "map_data.h"
-#include "map_element.h"
-#include "map_select.h"
+#include "block_render_data.h"
+#include "map.h"
 #include "viewport/camera.h"
 #include "viewport/gizmo.h"
 
 #include <util/util.h>
 
+#include <cglm/vec2.h>
+#include <cglm/vec3.h>
+
 #include <glad/gl.h>
+
+#include <stdint.h>
 
 static GLuint vertex_array, vertex_buffer, index_buffer;
 static GLuint wireframe_shader_program, lit_shader_program;
 
 static struct
 {
-  GLint viewproj, color;
+  GLint viewproj;
 } wireframe_uniforms;
 
 static struct
 {
-  GLint viewproj, color;
+  GLint viewproj;
   GLint tex;
 } lit_uniforms;
 
@@ -46,7 +49,6 @@ static bool load_wireframe_shader_program(const GLuint vertex_shader)
 
   // Retrieve uniform locations
   wireframe_uniforms.viewproj = util_get_uniform_location(wireframe_shader_program, "viewproj");
-  wireframe_uniforms.color = util_get_uniform_location(wireframe_shader_program, "color");
 
   return true;
 }
@@ -70,7 +72,6 @@ static bool load_lit_shader_program(const GLuint vertex_shader)
 
   // Retrieve uniform locations
   lit_uniforms.viewproj = util_get_uniform_location(lit_shader_program, "viewproj");
-  lit_uniforms.color = util_get_uniform_location(lit_shader_program, "color");
 
   // Set constant uniforms
   {
@@ -98,22 +99,33 @@ bool generate_block_renderer()
     {
       glGenBuffers(1, &index_buffer);
       glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffer);
-      glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
+      glBufferData(GL_ELEMENT_ARRAY_BUFFER, block_render_data_get_indices_size(), block_render_data_get_indices_raw(),
+                   GL_STATIC_DRAW);
     }
 
     // Apply the vertex definition
     {
+      const uint32_t vertex_size = block_render_data_get_vertex_size(); // In bytes
+
       // Position
       glEnableVertexAttribArray(0);
-      glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(struct Vertex), (void*)(sizeof(float) * 0));
+      glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, vertex_size, (void*)(sizeof(float) * 0));
 
       // Normal
       glEnableVertexAttribArray(1);
-      glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(struct Vertex), (void*)(sizeof(float) * 3));
+      glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, vertex_size, (void*)(sizeof(float) * 3));
 
       // UV
       glEnableVertexAttribArray(2);
-      glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(struct Vertex), (void*)(sizeof(float) * 6));
+      glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, vertex_size, (void*)(sizeof(float) * 6));
+
+      // Wireframe color
+      glEnableVertexAttribArray(3);
+      glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, vertex_size, (void*)(sizeof(float) * 8));
+
+      // Texture tint
+      glEnableVertexAttribArray(4);
+      glVertexAttribPointer(4, 3, GL_FLOAT, GL_FALSE, vertex_size, (void*)(sizeof(float) * 11));
     }
   }
 
@@ -163,7 +175,7 @@ void destroy_block_renderer()
 static void draw_block_center_cross(uint32_t block_index, struct Camera* camera, vec2 viewport_size, vec3 color)
 {
   vec3 center;
-  map_get_block_center(block_index, center);
+  map_get_element_center(block_index, center);
 
   vec2 center_clip;
   camera_world_to_clip(camera, center, center_clip);
@@ -195,46 +207,33 @@ static void draw_blocks_wireframe(struct Camera* camera, vec2 viewport_size, con
     // Unselected
     for (uint32_t element_index = 0; element_index < element_count; ++element_index)
     {
-      if (map_is_element_selected(element_index) || !map_is_element_block(element_index))
+      if (map_is_element_selected(element_index) || map_get_element_type(element_index) != ElementType_Block)
       {
         continue;
       }
 
-      const uint32_t vertices_index = map_get_element_vertices_index(element_index);
-
-      vec3 color;
-      map_get_block_color(element_index, color);
-      glUniform3fv(wireframe_uniforms.color, 1, (float*)color);
-
+      const uint32_t render_data_index = map_get_element_render_data_index(element_index);
       glDrawElementsBaseVertex(GL_LINES, 24, GL_UNSIGNED_INT, (void*)(36 * sizeof(uint32_t)),
-                               vertices_index * VERTEX_COUNT_PER_BLOCK);
-
-      glm_vec3_copy((vec3){ 1.0f, 1.0f, 1.0f }, color);
-      glUniform3fv(wireframe_uniforms.color, 1, (float*)color);
+                               render_data_index * VERTEX_COUNT_PER_BLOCK);
 
       glPointSize(4.0f);
-      glDrawArrays(GL_POINTS, vertices_index * VERTEX_COUNT_PER_BLOCK, VERTEX_COUNT_PER_BLOCK);
+      glDrawArrays(GL_POINTS, render_data_index * VERTEX_COUNT_PER_BLOCK, VERTEX_COUNT_PER_BLOCK);
     }
 
     // Selected
     for (uint32_t element_index = 0; element_index < element_count; ++element_index)
     {
-      if (!map_is_element_selected(element_index) || !map_is_element_block(element_index))
+      if (!map_is_element_selected(element_index) || map_get_element_type(element_index) != ElementType_Block)
       {
         continue;
       }
 
-      const uint32_t vertices_index = map_get_element_vertices_index(element_index);
-
-      vec3 color;
-      glm_vec3_copy((vec3){ 1.0f, 0.0f, 0.0f }, color);
-      glUniform3fv(wireframe_uniforms.color, 1, (float*)color);
-
+      const uint32_t render_data_index = map_get_element_render_data_index(element_index);
       glDrawElementsBaseVertex(GL_LINES, 24, GL_UNSIGNED_INT, (void*)(36 * sizeof(uint32_t)),
-                               vertices_index * VERTEX_COUNT_PER_BLOCK);
+                               render_data_index * VERTEX_COUNT_PER_BLOCK);
 
       glPointSize(4.0f);
-      glDrawArrays(GL_POINTS, vertices_index * VERTEX_COUNT_PER_BLOCK, VERTEX_COUNT_PER_BLOCK);
+      glDrawArrays(GL_POINTS, render_data_index * VERTEX_COUNT_PER_BLOCK, VERTEX_COUNT_PER_BLOCK);
     }
   }
 
@@ -243,7 +242,7 @@ static void draw_blocks_wireframe(struct Camera* camera, vec2 viewport_size, con
     // Unselected
     for (uint32_t element_index = 0; element_index < element_count; ++element_index)
     {
-      if (map_is_element_selected(element_index) || !map_is_element_block(element_index))
+      if (map_is_element_selected(element_index) || map_get_element_type(element_index) != ElementType_Block)
       {
         continue;
       }
@@ -254,7 +253,7 @@ static void draw_blocks_wireframe(struct Camera* camera, vec2 viewport_size, con
     // Selected
     for (uint32_t element_index = 0; element_index < element_count; ++element_index)
     {
-      if (!map_is_element_selected(element_index) || !map_is_element_block(element_index))
+      if (!map_is_element_selected(element_index) || map_get_element_type(element_index) != ElementType_Block)
       {
         continue;
       }
@@ -272,31 +271,22 @@ static void draw_blocks_lit(const mat4 viewproj_matrix)
 
   glUniformMatrix4fv(lit_uniforms.viewproj, 1, GL_FALSE, (float*)viewproj_matrix);
 
-  vec3 unselected_color, selected_color;
-  glm_vec3_copy((vec3){ 1.0f, 1.0f, 1.0f }, unselected_color);
-  glm_vec3_copy((vec3){ 1.0f, 0.0f, 0.0f }, selected_color);
-
   const uint32_t element_count = map_get_element_count();
-
   for (uint32_t element_index = 0; element_index < element_count; ++element_index)
   {
-    if (!map_is_element_block(element_index))
+    if (map_get_element_type(element_index) != ElementType_Block)
     {
       continue;
     }
 
-    const uint32_t vertices_index = map_get_element_vertices_index(element_index);
-
-    glUniform3fv(lit_uniforms.color, 1,
-                 map_is_element_selected(element_index) ? (float*)selected_color : (float*)unselected_color);
-
-    glDrawElementsBaseVertex(GL_TRIANGLES, 36, GL_UNSIGNED_INT, NULL, vertices_index * VERTEX_COUNT_PER_BLOCK);
+    const uint32_t render_data_index = map_get_element_render_data_index(element_index);
+    glDrawElementsBaseVertex(GL_TRIANGLES, 36, GL_UNSIGNED_INT, NULL, render_data_index * VERTEX_COUNT_PER_BLOCK);
   }
 }
 
 void draw_map_blocks(struct Camera* camera, vec2 viewport_size, const mat4 viewproj_matrix, enum DrawMapBlocksMode mode)
 {
-  const uint32_t block_count = map_get_block_count();
+  const uint32_t block_count = block_render_data_get_block_count();
   if (block_count <= 0)
   {
     return;
@@ -304,8 +294,7 @@ void draw_map_blocks(struct Camera* camera, vec2 viewport_size, const mat4 viewp
 
   glBindVertexArray(vertex_array);
   glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer);
-  glBufferData(GL_ARRAY_BUFFER, sizeof(struct BlockVertices) * block_count, map_get_raw_block_vertex_data(),
-               GL_DYNAMIC_DRAW);
+  glBufferData(GL_ARRAY_BUFFER, block_render_data_get_size(), block_render_data_get_raw(), GL_STREAM_DRAW);
 
   if (mode == DrawMapBlocksMode_Wireframe)
   {

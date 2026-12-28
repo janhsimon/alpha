@@ -2,6 +2,7 @@
 
 #include "grid.h"
 #include "input.h"
+#include "map/map.h"
 #include "map/map_select.h"
 #include "map/map_transform.h"
 #include "viewport/camera.h"
@@ -107,7 +108,7 @@ static bool should_draw_control_points()
   }
   else if (info == MapSelectionInfo_Single)
   {
-    return map_is_element_block(single_selected_element_index);
+    return map_get_element_type(single_selected_element_index) == ElementType_Block;
   }
 
   return true;
@@ -287,8 +288,8 @@ void rotate_tool_draw_gizmo(const struct Viewport* viewport)
   vec2 corners[4];
   rotate_tool_calc_selection_corners(camera, corners);
 
-  // Draw a dashed rectangle (visible when multiple blocks are selected simultaneously)
-  if (selection_info == MapSelectionInfo_Multi)
+  // Draw a dashed rectangle
+  if (selection_info != MapSelectionInfo_None)
   {
     viewport_gizmo_draw_rect(corners, viewport_size, LineDrawMode_Dashed, (vec3){ 1.0f, 0.0f, 0.0f });
   }

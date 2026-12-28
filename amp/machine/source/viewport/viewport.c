@@ -476,9 +476,6 @@ void viewport_render(const struct Viewport* viewport)
   if (is_perspective_viewport)
   {
     draw_map_blocks(camera, viewport_size, viewproj_matrix, DrawMapBlocksMode_Lit);
-    draw_map_entities(camera, viewport_size, viewproj_matrix, DrawMapEntitiesMode_Lit);
-
-    glDepthMask(GL_FALSE);
 
     // Draw grid
     {
@@ -486,7 +483,7 @@ void viewport_render(const struct Viewport* viewport)
       draw_grid(viewproj_matrix, fade_edges);
     }
 
-    glDepthMask(GL_TRUE);
+    draw_map_entities(view_matrix, proj_matrix, DrawMapEntitiesMode_Lit);
 
     select_behavior_draw_gizmo(viewport);
   }
@@ -516,7 +513,7 @@ void viewport_render(const struct Viewport* viewport)
     }
 
     draw_map_blocks(camera, viewport_size, viewproj_matrix, DrawMapBlocksMode_Wireframe);
-    draw_map_entities(camera, viewport_size, viewproj_matrix, DrawMapEntitiesMode_Wireframe);
+    draw_map_entities(view_matrix, proj_matrix, DrawMapEntitiesMode_Wireframe);
 
     // Draw gizmos
     {

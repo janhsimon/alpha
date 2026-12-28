@@ -332,7 +332,7 @@ void update_gui(struct Viewport* viewports[4])
       const uint32_t element_count = map_get_element_count();
       for (uint32_t element_index = 0; element_index < element_count; ++element_index)
       {
-        if (map_is_element_entity(element_index) && map_is_element_selected(element_index))
+        if (map_get_element_type(element_index) == ElementType_Entity && map_is_element_selected(element_index))
         {
           map_set_entity_id(element_index, get_active_entity_id());
         }

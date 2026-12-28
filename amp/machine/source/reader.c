@@ -1,6 +1,6 @@
 #include "reader.h"
 
-#include <map/map.h>
+#include "map/map.h"
 
 #include <mpr/mpr.h>
 
@@ -50,9 +50,7 @@ bool read_map(const char* filepath)
       glm_vec2_copy(mpr_data.blocks[block_index].vertices[vertex_index].uv, uvs[vertex_index]);
     }
 
-    map_add_block_vertices(positions, normals, uvs);
-
-    map_set_block_color(block_index, mpr_data.blocks[block_index].color);
+    map_add_block_vertices(positions, normals, uvs, mpr_data.blocks[block_index].color);
   }
 
   for (uint32_t entity_index = 0; entity_index < mpr_data.entity_count; ++entity_index)

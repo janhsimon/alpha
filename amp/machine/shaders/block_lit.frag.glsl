@@ -2,12 +2,11 @@
 
 in vec3 normal;
 in vec2 uv;
+in vec3 texture_tint;
 
 out vec4 out_color;
 
 uniform sampler2D tex;
-
-uniform vec3 color;
 
 void main()
 {
@@ -17,5 +16,5 @@ void main()
   l = l * 0.75 + 0.25;
   
   vec4 smp = texture(tex, uv);
-  out_color = vec4(smp.rgb * color * l, smp.a);
+  out_color = vec4(smp.rgb * texture_tint * l, smp.a);
 }

@@ -21,7 +21,7 @@ static uint32_t nav_node_position_count = 0;
 
 bool load_map()
 {
-  const enum AMPLoadResult result = amp_load("maps/az_arena.amp", &map);
+  const enum AMPLoadResult result = amp_load("maps/az_arena2.amp", &map);
   if (result != AMPLoadResult_Success)
   {
     return false;

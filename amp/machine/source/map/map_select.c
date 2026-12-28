@@ -1,22 +1,74 @@
 #include "map_select.h"
 
+#include "block_render_data.h"
+#include "entity_render_data.h"
 #include "map.h"
-#include "map_block.h"
-#include "map_data.h"
-#include "map_element.h"
-#include "map_entity.h"
 #include "tool/tool_state.h"
 #include "viewport/camera.h"
 #include "viewport/viewport.h"
 
-#include <util/util.h>
+#include <cglm/vec2.h>
+#include <cglm/vec3.h>
 
-#include <assert.h>
+void map_select_element(uint32_t element_index)
+{
+  map_set_element_selected(element_index, true);
+
+  const enum ElementType type = map_get_element_type(element_index);
+  if (type == ElementType_Block)
+  {
+    block_render_data_set_wireframe_color(element_index, (vec3){ 1.0f, 0.0f, 0.0f });
+    block_render_data_set_texture_tint(element_index, (vec3){ 1.0f, 0.0f, 0.0f });
+  }
+  else if (type == ElementType_Entity)
+  {
+    entity_render_data_set_texture_tint(element_index, (vec3){ 1.0f, 0.0f, 0.0f });
+  }
+}
+
+void map_select_elements_in_bbox(vec3 min, vec3 max)
+{
+  const uint32_t element_count = map_get_element_count();
+  for (uint32_t element_index = 0; element_index < element_count; ++element_index)
+  {
+    vec3 element_min, element_max;
+    map_get_element_bbox(element_index, element_min, element_max);
+
+    bool element_inside = true;
+    for (uint32_t axis_index = 0; axis_index < 3; ++axis_index)
+    {
+      if (element_min[axis_index] < min[axis_index] || element_max[axis_index] > max[axis_index])
+      {
+        element_inside = false;
+        break;
+      }
+    }
+
+    if (element_inside)
+    {
+      map_select_element(element_index);
+    }
+  }
+}
 
 void map_deselect_element(uint32_t element_index)
 {
-  struct Element* element = util_get_vector_element(get_current_map()->elements, element_index);
-  element->selected = false;
+  map_set_element_selected(element_index, false);
+
+  const enum ElementType type = map_get_element_type(element_index);
+  if (type == ElementType_Block)
+  {
+    // Copy the wireframe color from the block to the render data
+    vec3 wireframe_color;
+    map_get_block_wireframe_color(element_index, wireframe_color);
+    block_render_data_set_wireframe_color(element_index, wireframe_color);
+
+    block_render_data_set_texture_tint(element_index, GLM_VEC3_ONE);
+  }
+  else if (type == ElementType_Entity)
+  {
+    entity_render_data_set_texture_tint(element_index, GLM_VEC3_ONE);
+  }
 }
 
 void map_deselect_all_elements()
@@ -41,23 +93,11 @@ void map_deselect_all_elements()
     set_last_selection_bbox(selection_min, selection_max);
   }
 
-  const uint32_t element_count = util_get_vector_element_count(get_current_map()->elements);
+  const uint32_t element_count = map_get_element_count();
   for (uint32_t element_index = 0; element_index < element_count; ++element_index)
   {
     map_deselect_element(element_index);
   }
-}
-
-bool map_is_element_selected(uint32_t element_index)
-{
-  const struct Element* element = util_get_vector_element(get_current_map()->elements, element_index);
-  return element->selected;
-}
-
-void map_select_element(uint32_t element_index)
-{
-  struct Element* element = util_get_vector_element(get_current_map()->elements, element_index);
-  element->selected = true;
 }
 
 bool map_is_mouse_in_selection_bbox(struct Viewport* viewport, vec2 mouse_position)
@@ -102,40 +142,14 @@ bool map_is_mouse_in_selection_bbox(struct Viewport* viewport, vec2 mouse_positi
   return true;
 }
 
-void map_select_elements_in_bbox(vec3 min, vec3 max)
-{
-  const uint32_t element_count = util_get_vector_element_count(get_current_map()->elements);
-  for (uint32_t element_index = 0; element_index < element_count; ++element_index)
-  {
-    vec3 element_min, element_max;
-    map_get_element_bbox(element_index, element_min, element_max);
-
-    bool element_inside = true;
-    for (uint32_t axis_index = 0; axis_index < 3; ++axis_index)
-    {
-      if (element_min[axis_index] < min[axis_index] || element_max[axis_index] > max[axis_index])
-      {
-        element_inside = false;
-        break;
-      }
-    }
-
-    if (element_inside)
-    {
-      map_select_element(element_index);
-    }
-  }
-}
-
 enum MapSelectionInfo map_get_selection_info(uint32_t* single_selected_element_index)
 {
   enum MapSelectionInfo info = MapSelectionInfo_None;
 
-  const uint32_t element_count = util_get_vector_element_count(get_current_map()->elements);
+  const uint32_t element_count = map_get_element_count();
   for (uint32_t element_index = 0; element_index < element_count; ++element_index)
   {
-    const struct Element* element = util_get_vector_element(get_current_map()->elements, element_index);
-    if (element->selected)
+    if (map_is_element_selected(element_index))
     {
       if (info == MapSelectionInfo_None)
       {
@@ -162,12 +176,11 @@ enum MapSelectionInfo map_get_selection_info(uint32_t* single_selected_element_i
 
 void map_get_selection_bbox_world(vec3 min, vec3 max)
 {
-  const uint32_t element_count = util_get_vector_element_count(get_current_map()->elements);
+  const uint32_t element_count = map_get_element_count();
   bool first_selected_element = true;
   for (uint32_t element_index = 0; element_index < element_count; ++element_index)
   {
-    const struct Element* element = util_get_vector_element(get_current_map()->elements, element_index);
-    if (!element->selected)
+    if (!map_is_element_selected(element_index))
     {
       continue;
     }
@@ -202,7 +215,7 @@ void map_get_selection_bbox_world(vec3 min, vec3 max)
 
 void map_get_selection_first_vertex(vec3 v)
 {
-  const uint32_t element_count = util_get_vector_element_count(get_current_map()->elements);
+  const uint32_t element_count = map_get_element_count();
   for (uint32_t element_index = 0; element_index < element_count; ++element_index)
   {
     if (!map_is_element_selected(element_index))
@@ -210,16 +223,14 @@ void map_get_selection_first_vertex(vec3 v)
       continue;
     }
 
-    const struct Element* element = util_get_vector_element(get_current_map()->elements, element_index);
-    if (element->type == ElementType_Block)
+    const enum ElementType type = map_get_element_type(element_index);
+    if (type == ElementType_Block)
     {
-      struct BlockVertices* vertices =
-        util_get_vector_element(get_current_map()->block_vertices, element->vertices_index);
-      glm_vec3_copy(vertices->vertices[0].position, v);
+      block_render_data_get_vertex_position(element_index, 0, v);
     }
-    else if (element->type == ElementType_Entity)
+    else if (type == ElementType_Entity)
     {
-      glm_vec3_copy(util_get_vector_element(get_current_map()->entity_vertices, element->vertices_index), v);
+      entity_render_data_get_position(element_index, v);
     }
 
     return;
@@ -228,92 +239,49 @@ void map_get_selection_first_vertex(vec3 v)
 
 void map_duplicate_selection()
 {
-  // Find the first selected element
-  const uint32_t original_element_count = util_get_vector_element_count(get_current_map()->elements);
+  const uint32_t original_element_count = map_get_element_count();
   for (uint32_t element_index = 0; element_index < original_element_count; ++element_index)
   {
-    struct Element* element = util_get_vector_element(get_current_map()->elements, element_index);
-    if (!element->selected)
+    if (!map_is_element_selected(element_index))
     {
       continue;
     }
 
     // Deselect the selected element, add a new element, copy the data and select that
-    element->selected = false;
+    map_deselect_element(element_index);
 
     vec3 min, max;
     map_get_element_bbox(element_index, min, max);
 
-    struct Element* duplicated_element;
-    if (element->type == ElementType_Block)
+    uint32_t duplicated_element_index;
+    const enum ElementType type = map_get_element_type(element_index);
+    if (type == ElementType_Block)
     {
-      add_empty_block();
-
-      duplicated_element = util_get_vector_element(get_current_map()->elements, map_get_last_added_element_index());
-      set_block(duplicated_element, min, max);
+      map_add_empty_block();
+      duplicated_element_index = map_get_last_added_element_index();
+      block_render_data_set_block_bbox(duplicated_element_index, min, max);
     }
-    else if (element->type == ElementType_Entity)
+    else if (type == ElementType_Entity)
     {
-      add_empty_entity();
-
-      duplicated_element = util_get_vector_element(get_current_map()->elements, map_get_last_added_element_index());
-      glm_vec3_copy(min,
-                    util_get_vector_element(get_current_map()->entity_vertices, duplicated_element->vertices_index));
+      map_add_empty_entity();
+      duplicated_element_index = map_get_last_added_element_index();
+      entity_render_data_set_position(duplicated_element_index, min);
     }
 
-    duplicated_element->selected = true;
+    map_select_element(duplicated_element_index);
   }
-}
-
-static void delete_element(uint32_t index)
-{
-  const struct Element* element = util_get_vector_element(get_current_map()->elements, index);
-
-  struct Vector* vertices_vector = NULL;
-  if (element->type == ElementType_Block)
-  {
-    vertices_vector = get_current_map()->block_vertices;
-  }
-  else if (element->type == ElementType_Entity)
-  {
-    vertices_vector = get_current_map()->entity_vertices;
-  }
-
-  // Find the element that owns the last vertex entry
-  const uint32_t last_vertex_index = util_get_vector_element_count(vertices_vector) - 1;
-  if (element->vertices_index != last_vertex_index)
-  {
-    const uint32_t element_count = util_get_vector_element_count(get_current_map()->elements);
-
-    bool found = false;
-    for (uint32_t candidate_index = 0; candidate_index < element_count; ++candidate_index)
-    {
-      struct Element* candidate = util_get_vector_element(get_current_map()->elements, candidate_index);
-      if (candidate->type == element->type && candidate->vertices_index == last_vertex_index)
-      {
-        candidate->vertices_index = element->vertices_index;
-        found = true;
-        break;
-      }
-    }
-    assert(found);
-  }
-
-  util_remove_vector_element(vertices_vector, element->vertices_index);
-  util_remove_vector_element(get_current_map()->elements, index);
 }
 
 void map_delete_selection()
 {
   // Deleting from the back is faster so reverse it
-  const uint32_t element_count = util_get_vector_element_count(get_current_map()->elements);
+  const uint32_t element_count = map_get_element_count();
   for (uint32_t element_index = element_count; element_index > 0; --element_index)
   {
     const uint32_t corrected_element_index = element_index - 1;
-    const struct Element* element = util_get_vector_element(get_current_map()->elements, corrected_element_index);
-    if (element->selected)
+    if (map_is_element_selected(corrected_element_index))
     {
-      delete_element(corrected_element_index);
+      map_delete_element(corrected_element_index);
     }
   }
 }

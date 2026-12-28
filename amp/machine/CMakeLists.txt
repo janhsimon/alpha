@@ -24,20 +24,17 @@ set(SOURCE
   source/map/block_renderer.c
   source/map/block_renderer.h
 
+  source/map/block_render_data.c
+  source/map/block_render_data.h
+
   source/map/entity_renderer.c
   source/map/entity_renderer.h
 
+  source/map/entity_render_data.c
+  source/map/entity_render_data.h
+
   source/map/map.c
   source/map/map.h
-
-  source/map/map_block.c
-  source/map/map_block.h
-
-  source/map/map_element.c
-  source/map/map_element.h
-
-  source/map/map_entity.c
-  source/map/map_entity.h
 
   source/map/map_pick.c
   source/map/map_pick.h
@@ -48,8 +45,6 @@ set(SOURCE
   source/map/map_transform.c
   source/map/map_transform.h
 
-  source/map/map_data.h
-  
   source/tool/add_cube_tool.c
   source/tool/add_cube_tool.h
 

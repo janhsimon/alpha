@@ -2,6 +2,7 @@
 
 #include "grid.h"
 #include "input.h"
+#include "map/map.h"
 #include "map/map_select.h"
 #include "map/map_transform.h"
 #include "viewport/camera.h"
@@ -134,7 +135,7 @@ static bool should_draw_control_points()
   }
   else if (info == MapSelectionInfo_Single)
   {
-    return map_is_element_block(single_selected_element_index);
+    return map_get_element_type(single_selected_element_index) == ElementType_Block;
   }
 
   return true;
@@ -374,8 +375,8 @@ void scale_tool_draw_gizmo(const struct Viewport* viewport)
     glm_vec2_copy((vec2){ (float)w, (float)h }, viewport_size);
   }
 
-  // Draw a dashed rectangle (visible when multiple blocks are selected simultaneously)
-  if (selection_info == MapSelectionInfo_Multi)
+  // Draw a dashed rectangle
+  if (selection_info != MapSelectionInfo_None)
   {
     vec2 corners[4];
     calc_selection_corners_clip(camera, corners);

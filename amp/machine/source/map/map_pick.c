@@ -1,13 +1,13 @@
 #include "map_pick.h"
 
+#include "block_render_data.h"
+#include "entity_render_data.h"
 #include "map.h"
-#include "map_block.h"
-#include "map_data.h"
-#include "map_element.h"
 #include "viewport/camera.h"
 #include "viewport/viewport.h"
 
-#include <util/util.h>
+#include <cglm/vec2.h>
+#include <cglm/vec3.h>
 
 static float distance_point_segment(vec2 p, vec2 a, vec2 b)
 {
@@ -27,17 +27,19 @@ static float distance_point_segment(vec2 p, vec2 a, vec2 b)
   }
 
   float t = (ap[0] * ab[0] + ap[1] * ab[1]) / ab_len_sq;
-
   if (t < 0.0f)
+  {
     t = 0.0f;
-  if (t > 1.0f)
+  }
+  else if (t > 1.0f)
+  {
     t = 1.0f;
+  }
 
   vec2 closest = { a[0] + t * ab[0], a[1] + t * ab[1] };
 
-  float dx = p[0] - closest[0];
-  float dy = p[1] - closest[1];
-
+  const float dx = p[0] - closest[0];
+  const float dy = p[1] - closest[1];
   return sqrtf(dx * dx + dy * dy);
 }
 
@@ -56,28 +58,29 @@ bool map_get_closest_element_to(struct Viewport* viewport,
   vec2 mouse_position_viewport;
   glm_vec2_sub(mouse_position, viewport_pos, mouse_position_viewport);
 
-  const uint32_t element_count = util_get_vector_element_count(get_current_map()->elements);
   bool element_found = false;
   *out_distance = 0.0f;
+  const uint32_t element_count = map_get_element_count();
   for (uint32_t element_index = 0; element_index < element_count; ++element_index)
   {
-    const struct Element* element = util_get_vector_element(get_current_map()->elements, element_index);
-    if (selection_filter == ElementSelectionFilter_OnlySelected && !element->selected)
+    const bool selected = map_is_element_selected(element_index);
+    if (selection_filter == ElementSelectionFilter_OnlySelected && !selected)
     {
       continue;
     }
-    else if (selection_filter == ElementSelectionFilter_OnlyUnselected && element->selected)
+    else if (selection_filter == ElementSelectionFilter_OnlyUnselected && selected)
     {
       continue;
     }
 
-    if (element->type == ElementType_Block)
+    const enum ElementType type = map_get_element_type(element_index);
+    if (type == ElementType_Block)
     {
       // Check for block center
       if (area_filter != BlockAreaFilter_OnlyEdges)
       {
         vec3 center_world;
-        map_get_block_center(element_index, center_world);
+        map_get_element_center(element_index, center_world);
 
         vec2 center_screen;
         camera_world_to_screen(viewport_get_camera(viewport), center_world, center_screen);
@@ -94,19 +97,16 @@ bool map_get_closest_element_to(struct Viewport* viewport,
       // Check for edges
       if (area_filter != BlockAreaFilter_OnlyCenter)
       {
-        struct BlockVertices* vertices =
-          util_get_vector_element(get_current_map()->block_vertices, element->vertices_index);
-        for (uint32_t index = 36; index < 60; index += 2)
+        for (uint32_t edge_index = 0; edge_index < 12; ++edge_index)
         {
-          vec3 a, b;
-          glm_vec3_copy(vertices->vertices[indices[index]].position, a);
-          glm_vec3_copy(vertices->vertices[indices[index + 1]].position, b);
+          vec3 from, to;
+          block_render_data_get_wireframe_edge(element_index, edge_index, from, to);
 
-          vec2 proj_a, proj_b;
-          camera_world_to_screen(viewport_get_camera(viewport), a, proj_a);
-          camera_world_to_screen(viewport_get_camera(viewport), b, proj_b);
+          vec2 proj_from, proj_to;
+          camera_world_to_screen(viewport_get_camera(viewport), from, proj_from);
+          camera_world_to_screen(viewport_get_camera(viewport), to, proj_to);
 
-          const float dist = distance_point_segment(mouse_position_viewport, proj_a, proj_b);
+          const float dist = distance_point_segment(mouse_position_viewport, proj_from, proj_to);
           if (!element_found || dist < *out_distance)
           {
             *out_element_index = element_index;
@@ -116,10 +116,10 @@ bool map_get_closest_element_to(struct Viewport* viewport,
         }
       }
     }
-    else if (element->type == ElementType_Entity)
+    else if (type == ElementType_Entity)
     {
       vec3 center_world;
-      glm_vec3_copy(util_get_vector_element(get_current_map()->entity_vertices, element->vertices_index), center_world);
+      entity_render_data_get_position(element_index, center_world);
 
       vec2 center_screen;
       camera_world_to_screen(viewport_get_camera(viewport), center_world, center_screen);
@@ -217,30 +217,35 @@ ray_intersects_sphere(vec3 origin, vec3 direction, vec3 sphere_position, float s
 
 bool map_pick_element_at(vec3 ray_origin, vec3 ray_direction, uint32_t* out_element_index, float* out_distance)
 {
-  const uint32_t element_count = util_get_vector_element_count(get_current_map()->elements);
   bool element_found = false;
+  const uint32_t element_count = map_get_element_count();
   for (uint32_t element_index = 0; element_index < element_count; ++element_index)
   {
     bool hit;
     float distance;
 
-    const struct Element* element = util_get_vector_element(get_current_map()->elements, element_index);
-    if (element->type == ElementType_Block)
+    const enum ElementType type = map_get_element_type(element_index);
+    if (type == ElementType_Block)
     {
-      struct BlockVertices* vertices =
-        util_get_vector_element(get_current_map()->block_vertices, element->vertices_index);
-
       // Find the axes of the block
-      vec3 axis_x, axis_y, axis_z;
-      glm_vec3_sub(vertices->vertices[3].position, vertices->vertices[0].position, axis_x);
-      glm_vec3_sub(vertices->vertices[1].position, vertices->vertices[0].position, axis_y);
-      glm_vec3_sub(vertices->vertices[7].position, vertices->vertices[0].position, axis_z);
+      vec3 block_anchor, axis_x, axis_y, axis_z;
+      {
+        vec3 x, y, z;
+        block_render_data_get_vertex_position(element_index, 0, block_anchor);
+        block_render_data_get_vertex_position(element_index, 3, x);
+        block_render_data_get_vertex_position(element_index, 1, y);
+        block_render_data_get_vertex_position(element_index, 7, z);
+
+        glm_vec3_sub(x, block_anchor, axis_x);
+        glm_vec3_sub(y, block_anchor, axis_y);
+        glm_vec3_sub(z, block_anchor, axis_z);
+      }
 
       // Transform the mouse ray into the local space of the block
       vec3 local_origin, local_direction;
       {
         vec3 offset;
-        glm_vec3_sub(ray_origin, vertices->vertices[0].position, offset);
+        glm_vec3_sub(ray_origin, block_anchor, offset);
 
         const float len_x = glm_vec3_dot(axis_x, axis_x);
         const float len_y = glm_vec3_dot(axis_y, axis_y);
@@ -257,11 +262,10 @@ bool map_pick_element_at(vec3 ray_origin, vec3 ray_direction, uint32_t* out_elem
 
       hit = ray_intersects_aabb(local_origin, local_direction, &distance);
     }
-    else if (element->type == ElementType_Entity)
+    else if (type == ElementType_Entity)
     {
       vec3 entity_position;
-      glm_vec3_copy(util_get_vector_element(get_current_map()->entity_vertices, element->vertices_index),
-                    entity_position);
+      entity_render_data_get_position(element_index, entity_position);
       hit = ray_intersects_sphere(ray_origin, ray_direction, entity_position, 1.0f, &distance);
     }
 

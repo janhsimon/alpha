@@ -1,10 +1,13 @@
 #version 330 core
 
-out vec4 out_color;
+uniform sampler2D tex;
 
-uniform vec3 color;
+in vec2 uv;
+in vec3 texture_tint;
+out vec4 out_color;
 
 void main()
 {
-  out_color = vec4(color, 1.0);
+  vec4 sample = texture(tex, uv);
+  out_color = vec4(sample.rgb * texture_tint, sample.a);
 }

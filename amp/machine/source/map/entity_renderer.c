@@ -1,28 +1,28 @@
 #include "entity_renderer.h"
 
-#include "map.h"
-#include "map_element.h"
-#include "map_entity.h"
-#include "map_select.h"
+#include "entity_render_data.h"
 
 #include <util/util.h>
 
 #include <cglm/vec3.h>
+#include <cglm/vec4.h>
 
 #include <glad/gl.h>
 
-static GLuint vertex_array, vertex_buffer;
-static GLuint wireframe_shader_program, lit_shader_program;
+static GLuint vertex_array;
+static GLuint vertex_buffers[2]; // 0: shape data, 1: instance data
+static GLuint shader_program, texture;
+
+// Vertex layout: x/y, u/v
+static const vec4 vertices[] = { { -1.0f, -1.0f, 0.0f, 1.0f },
+                                 { -1.0f, +1.0f, 0.0f, 0.0f },
+                                 { +1.0f, -1.0f, 1.0f, 1.0f },
+                                 { +1.0f, +1.0f, 1.0f, 0.0f } };
 
 static struct
 {
-  GLint viewproj, color;
-} wireframe_uniforms;
-
-static struct
-{
-  GLint viewproj, color;
-} lit_uniforms;
+  GLint view, proj;
+} uniforms;
 
 bool generate_entity_renderer()
 {
@@ -31,18 +31,39 @@ bool generate_entity_renderer()
     glGenVertexArrays(1, &vertex_array);
     glBindVertexArray(vertex_array);
 
-    // Generate and fill a vertex buffer
-    {
-      glGenBuffers(1, &vertex_buffer);
-      glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer);
-    }
+    // Generate both vertex buffers
+    glGenBuffers(2, vertex_buffers);
 
-    // Apply the vertex definition
+    // Fill a vertex buffer for the entity shape and apply the appropriate vertex definition
     {
+      glBindBuffer(GL_ARRAY_BUFFER, vertex_buffers[0]);
+      glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+
       // Position
       glEnableVertexAttribArray(0);
-      glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(vec3), (void*)(sizeof(float) * 0));
+      glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(vec4), (void*)(sizeof(float) * 0));
+
+      // UV
+      glEnableVertexAttribArray(1);
+      glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(vec4), (void*)(sizeof(float) * 2));
     }
+
+    // Bind a vertex buffer for the instance data and apply the appropriate vertex definition
+    {
+      glBindBuffer(GL_ARRAY_BUFFER, vertex_buffers[1]);
+
+      // Position
+      glEnableVertexAttribArray(2);
+      glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(vec3) * 2, (void*)(sizeof(float) * 0));
+
+      // Texture tint
+      glEnableVertexAttribArray(3);
+      glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, sizeof(vec3) * 2, (void*)(sizeof(float) * 3));
+    }
+
+    // Set up instanced rendering
+    glVertexAttribDivisor(2, 1);
+    glVertexAttribDivisor(3, 1);
   }
 
   // Generate shader program
@@ -58,7 +79,7 @@ bool generate_entity_renderer()
       return false;
     }
 
-    if (!util_generate_shader_program(vertex_shader, fragment_shader, NULL, &wireframe_shader_program))
+    if (!util_generate_shader_program(vertex_shader, fragment_shader, NULL, &shader_program))
     {
       return false;
     }
@@ -66,11 +87,21 @@ bool generate_entity_renderer()
     glDeleteShader(vertex_shader);
     glDeleteShader(fragment_shader);
 
-    glUseProgram(wireframe_shader_program);
+    glUseProgram(shader_program);
 
     // Retrieve uniform locations
-    wireframe_uniforms.viewproj = util_get_uniform_location(wireframe_shader_program, "viewproj");
-    wireframe_uniforms.color = util_get_uniform_location(wireframe_shader_program, "color");
+    uniforms.view = util_get_uniform_location(shader_program, "view");
+    uniforms.proj = util_get_uniform_location(shader_program, "proj");
+
+    // Set constant uniforms
+    glUniform2f(util_get_uniform_location(shader_program, "billboard_size"), 1.0f, 1.0f);
+    glUniform1i(util_get_uniform_location(shader_program, "tex"), 0);
+  }
+
+  // Load a texture
+  if (!util_load_texture("textures/entities.png", UtilTextureWrapMode_ClampToEdge, &texture))
+  {
+    return false;
   }
 
   return true;
@@ -78,59 +109,45 @@ bool generate_entity_renderer()
 
 void destroy_entity_renderer()
 {
-  glDeleteProgram(wireframe_shader_program);
-  glDeleteBuffers(1, &vertex_buffer);
+  util_free_texture(texture);
+
+  glDeleteProgram(shader_program);
+  glDeleteBuffers(2, vertex_buffers);
   glDeleteVertexArrays(1, &vertex_array);
 }
 
-static void draw_entities_wireframe(struct Camera* camera, vec2 viewport_size, const mat4 viewproj_matrix)
+static void draw_entities_wireframe(const mat4 view_matrix, const mat4 proj_matrix, uint32_t entity_count)
 {
-  glUseProgram(wireframe_shader_program);
+  glUseProgram(shader_program);
+  glUniformMatrix4fv(uniforms.view, 1, GL_FALSE, (float*)view_matrix);
+  glUniformMatrix4fv(uniforms.proj, 1, GL_FALSE, (float*)proj_matrix);
 
-  glUniformMatrix4fv(wireframe_uniforms.viewproj, 1, GL_FALSE, (float*)viewproj_matrix);
-
-  const uint32_t element_count = map_get_element_count();
-  for (uint32_t element_index = 0; element_index < element_count; ++element_index)
-  {
-    if (!map_is_element_entity(element_index))
-    {
-      continue;
-    }
-
-    vec3 color;
-    if (map_is_element_selected(element_index))
-    {
-      glm_vec3_copy((vec3){ 1.0f, 0.0f, 0.0f }, color);
-    }
-    else
-    {
-      glm_vec3_copy((vec3){ 1.0f, 1.0f, 1.0f }, color);
-    }
-
-    glUniform3fv(wireframe_uniforms.color, 1, (float*)color);
-
-    glPointSize(10.0f);
-    glDrawArrays(GL_POINTS, map_get_element_vertices_index(element_index), 1);
-  }
+  glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, entity_count);
 }
 
-void draw_map_entities(struct Camera* camera,
-                       vec2 viewport_size,
-                       const mat4 viewproj_matrix,
-                       enum DrawMapEntitiesMode mode)
+void draw_map_entities(const mat4 view_matrix, const mat4 proj_matrix, enum DrawMapEntitiesMode mode)
 {
-  const uint32_t entity_count = map_get_entity_count();
+  const uint32_t entity_count = entity_render_data_get_entity_count();
   if (entity_count <= 0)
   {
     return;
   }
 
+  glEnable(GL_BLEND);
+
   glBindVertexArray(vertex_array);
-  glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer);
-  glBufferData(GL_ARRAY_BUFFER, sizeof(vec3) * entity_count, map_get_raw_entity_vertex_data(), GL_DYNAMIC_DRAW);
+
+  // Update instance data in the appropriate vertex buffer
+  glBindBuffer(GL_ARRAY_BUFFER, vertex_buffers[1]);
+  glBufferData(GL_ARRAY_BUFFER, entity_render_data_get_size(), entity_render_data_get_raw(), GL_STREAM_DRAW);
+
+  glActiveTexture(GL_TEXTURE0);
+  glBindTexture(GL_TEXTURE_2D, texture);
 
   // if (mode == DrawMapMode_Wireframe)
   {
-    draw_entities_wireframe(camera, viewport_size, viewproj_matrix);
+    draw_entities_wireframe(view_matrix, proj_matrix, entity_count);
   }
+
+  glDisable(GL_BLEND);
 }

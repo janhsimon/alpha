@@ -2,8 +2,7 @@
 
 #include "grid.h"
 #include "input.h"
-#include "map/map_element.h"
-#include "map/map_entity.h"
+#include "map/map.h"
 #include "map/map_pick.h"
 #include "map/map_select.h"
 #include "tool_state.h"
@@ -112,7 +111,7 @@ bool select_behavior_on_mouse_button_pressed(struct Viewport* viewport, enum Mou
         {
           map_deselect_all_elements();
 
-          if (map_is_element_entity(closest_element_index))
+          if (map_get_element_type(closest_element_index) == ElementType_Entity)
           {
             char id[128];
             map_get_entity_id(closest_element_index, id);
@@ -281,7 +280,7 @@ void select_behavior_draw_gizmo(const struct Viewport* viewport)
       const uint32_t element_count = map_get_element_count();
       for (uint32_t element_index = 0; element_index < element_count; ++element_index)
       {
-        if (!map_is_element_selected(element_index) || !map_is_element_block(element_index))
+        if (!map_is_element_selected(element_index) || map_get_element_type(element_index) != ElementType_Block)
         {
           continue;
         }

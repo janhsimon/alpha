@@ -201,6 +201,7 @@ void draw_grid(const mat4 worldviewproj_matrix, bool fade_edges)
 
   // Blend the grid
   glEnable(GL_BLEND);
+  glDepthMask(GL_FALSE);
 
   glBindVertexArray(vertex_array);
   glUseProgram(shader_program);
@@ -212,5 +213,6 @@ void draw_grid(const mat4 worldviewproj_matrix, bool fade_edges)
   glDrawArrays(GL_TRIANGLE_STRIP, 0, VERTEX_COUNT);
 
   // Reset OpenGL state
+  glDepthMask(GL_TRUE);
   glDisable(GL_BLEND);
 }

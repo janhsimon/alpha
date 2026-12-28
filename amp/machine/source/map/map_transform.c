@@ -1,123 +1,40 @@
 #include "map_transform.h"
 
+#include "block_render_data.h"
+#include "entity_render_data.h"
 #include "grid.h"
 #include "map.h"
-#include "map_block.h"
-#include "map_data.h"
-#include "map_select.h"
 #include "tool/tool_state.h"
 #include "viewport/camera.h"
 #include "viewport/viewport.h"
 
-#include <util/util.h>
-
 #include <cglm/vec3.h>
 
-#include <math.h>
-
-static void snap_face_normal(vec3 in_normal, vec3 out_normal, vec3 out_u, vec3 out_v)
-{
-  const float ax = fabsf(in_normal[0]);
-  const float ay = fabsf(in_normal[1]);
-  const float az = fabsf(in_normal[2]);
-
-  if (ax >= ay && ax >= az)
-  {
-    // Positive X
-    if (in_normal[0] >= 0.0f)
-    {
-      glm_vec3_copy((vec3){ 1.0f, 0.0f, 0.0f }, out_normal);
-      glm_vec3_copy((vec3){ 0.0f, 0.0f, -1.0f }, out_u);
-      glm_vec3_copy((vec3){ 0.0f, 1.0f, 0.0f }, out_v);
-    }
-    // Negative X
-    else
-    {
-      glm_vec3_copy((vec3){ -1.0f, 0.0f, 0.0f }, out_normal);
-      glm_vec3_copy((vec3){ 0.0f, 0.0f, 1.0f }, out_u);
-      glm_vec3_copy((vec3){ 0.0f, 1.0f, 0.0f }, out_v);
-    }
-  }
-  else if (ay >= ax && ay >= az)
-  {
-    // Positive Y
-    if (in_normal[1] >= 0.0f)
-    {
-      glm_vec3_copy((vec3){ 0.0f, 1.0f, 0.0f }, out_normal);
-      glm_vec3_copy((vec3){ 1.0f, 0.0f, 0.0f }, out_u);
-      glm_vec3_copy((vec3){ 0.0f, 0.0f, -1.0f }, out_v);
-    }
-    // Negative Y
-    else
-    {
-      glm_vec3_copy((vec3){ 0.0f, -1.0f, 0.0f }, out_normal);
-      glm_vec3_copy((vec3){ 1.0f, 0.0f, 0.0f }, out_u);
-      glm_vec3_copy((vec3){ 0.0f, 0.0f, 1.0f }, out_v);
-    }
-  }
-  // Positive Z
-  else if (in_normal[2] >= 0.0f)
-  {
-    glm_vec3_copy((vec3){ 0.0f, 0.0f, 1.0f }, out_normal);
-    glm_vec3_copy((vec3){ 1.0f, 0.0f, 0.0f }, out_u);
-    glm_vec3_copy((vec3){ 0.0f, 1.0f, 0.0f }, out_v);
-  }
-  // Negative Z
-  else
-  {
-    glm_vec3_copy((vec3){ 0.0f, 0.0f, -1.0f }, out_normal);
-    glm_vec3_copy((vec3){ -1.0f, 0.0f, 0.0f }, out_u);
-    glm_vec3_copy((vec3){ 0.0f, 1.0f, 0.0f }, out_v);
-  }
-}
-
-void update_block_uvs(struct Element* block)
-{
-  const float scale = 4.0f;
-
-  struct BlockVertices* vertices = util_get_vector_element(get_current_map()->block_vertices, block->vertices_index);
-  for (uint32_t face_index = 0; face_index < 6; ++face_index)
-  {
-    vec3 n, u, v;
-    snap_face_normal(vertices->vertices[face_index * 4 + 0].normal, n, u, v);
-
-    vec2 uv;
-    for (uint32_t vertex_index = 0; vertex_index < 4; ++vertex_index)
-    {
-      const uint32_t index = face_index * 4 + vertex_index;
-      uv[0] = glm_vec3_dot(vertices->vertices[index].position, u) / scale;
-      uv[1] = glm_vec3_dot(vertices->vertices[index].position, v) / scale;
-
-      glm_vec2_copy(uv, vertices->vertices[index].uv);
-    }
-  }
-}
+#include <stdint.h>
 
 void map_move_selection(vec3 first_vertex_position)
 {
   // Find the anchor of the first selected element
-  const uint32_t element_count = util_get_vector_element_count(get_current_map()->elements);
   uint32_t first_selected_element_index;
   vec3 first_anchor; // The first vertex of the first selected element is the anchor for the move operation
+  const uint32_t element_count = map_get_element_count();
   for (uint32_t element_index = 0; element_index < element_count; ++element_index)
   {
-    const struct Element* element = util_get_vector_element(get_current_map()->elements, element_index);
-    if (!element->selected)
+    if (!map_is_element_selected(element_index))
     {
       continue;
     }
 
     first_selected_element_index = element_index;
 
-    if (element->type == ElementType_Block)
+    const enum ElementType type = map_get_element_type(element_index);
+    if (type == ElementType_Block)
     {
-      struct BlockVertices* vertices =
-        util_get_vector_element(get_current_map()->block_vertices, element->vertices_index);
-      glm_vec3_copy(vertices->vertices[0].position, first_anchor);
+      block_render_data_get_vertex_position(element_index, 0, first_anchor);
     }
-    else if (element->type == ElementType_Entity)
+    else if (type == ElementType_Entity)
     {
-      glm_vec3_copy(util_get_vector_element(get_current_map()->entity_vertices, element->vertices_index), first_anchor);
+      entity_render_data_get_position(element_index, first_anchor);
     }
 
     break;
@@ -125,8 +42,7 @@ void map_move_selection(vec3 first_vertex_position)
 
   for (uint32_t element_index = 0; element_index < element_count; ++element_index)
   {
-    struct Element* element = util_get_vector_element(get_current_map()->elements, element_index);
-    if (!element->selected)
+    if (!map_is_element_selected(element_index))
     {
       continue;
     }
@@ -139,45 +55,49 @@ void map_move_selection(vec3 first_vertex_position)
     else
     {
       vec3 block_anchor; // The first vertex of this element
-      if (element->type == ElementType_Block)
+
+      const enum ElementType type = map_get_element_type(element_index);
+      if (type == ElementType_Block)
       {
-        struct BlockVertices* vertices =
-          util_get_vector_element(get_current_map()->block_vertices, element->vertices_index);
-        glm_vec3_copy(vertices->vertices[0].position, block_anchor);
+        block_render_data_get_vertex_position(element_index, 0, block_anchor);
       }
-      else if (element->type == ElementType_Entity)
+      else if (type == ElementType_Entity)
       {
-        glm_vec3_copy(util_get_vector_element(get_current_map()->entity_vertices, element->vertices_index),
-                      block_anchor);
+        entity_render_data_get_position(element_index, block_anchor);
       }
 
       vec3 first_to_block;
       glm_vec3_sub(block_anchor, first_anchor, first_to_block);
       glm_vec3_add(first_vertex_position, first_to_block, relative_first_vertex_position);
     }
-    if (element->type == ElementType_Block)
+
+    const enum ElementType type = map_get_element_type(element_index);
+    if (type == ElementType_Block)
     {
-      struct BlockVertices* vertices =
-        util_get_vector_element(get_current_map()->block_vertices, element->vertices_index);
+      vec3 first_vertex_position;
+      block_render_data_get_vertex_position(element_index, 0, first_vertex_position);
 
       for (uint32_t vertex_index = 1; vertex_index < VERTEX_COUNT_PER_BLOCK; ++vertex_index)
       {
-        vec3 v;
-        glm_vec3_sub(vertices->vertices[vertex_index].position, vertices->vertices[0].position, v);
-        glm_vec3_add(relative_first_vertex_position, v, vertices->vertices[vertex_index].position);
+        vec3 this_vertex_position;
+        block_render_data_get_vertex_position(element_index, vertex_index, this_vertex_position);
+
+        vec3 offset_to_first_vertex;
+        glm_vec3_sub(this_vertex_position, first_vertex_position, offset_to_first_vertex);
+        glm_vec3_add(relative_first_vertex_position, offset_to_first_vertex, offset_to_first_vertex);
+        block_render_data_set_vertex_position(element_index, vertex_index, offset_to_first_vertex);
       }
 
-      glm_vec3_copy(relative_first_vertex_position, vertices->vertices[0].position);
+      block_render_data_set_vertex_position(element_index, 0, relative_first_vertex_position);
 
       if (!get_texture_lock())
       {
-        update_block_uvs(element);
+        block_render_data_update_uvs(element_index);
       }
     }
-    else if (element->type == ElementType_Entity)
+    else if (type == ElementType_Entity)
     {
-      glm_vec3_copy(relative_first_vertex_position,
-                    util_get_vector_element(get_current_map()->entity_vertices, element->vertices_index));
+      entity_render_data_set_position(element_index, relative_first_vertex_position);
     }
   }
 }
@@ -200,28 +120,31 @@ void map_nudge_selection(const struct Viewport* viewport, vec2 direction)
     glm_vec3_add(right, up, nudge);
   }
 
-  const uint32_t element_count = util_get_vector_element_count(get_current_map()->elements);
+  const uint32_t element_count = map_get_element_count();
   for (uint32_t element_index = 0; element_index < element_count; ++element_index)
   {
-    const struct Element* element = util_get_vector_element(get_current_map()->elements, element_index);
-    if (!element->selected)
+    if (!map_is_element_selected(element_index))
     {
       continue;
     }
 
-    if (element->type == ElementType_Block)
+    const enum ElementType type = map_get_element_type(element_index);
+    if (type == ElementType_Block)
     {
-      struct BlockVertices* vertices =
-        util_get_vector_element(get_current_map()->block_vertices, element->vertices_index);
       for (uint32_t vertex_index = 0; vertex_index < VERTEX_COUNT_PER_BLOCK; ++vertex_index)
       {
-        glm_vec3_add(vertices->vertices[vertex_index].position, nudge, vertices->vertices[vertex_index].position);
+        vec3 vertex_position;
+        block_render_data_get_vertex_position(element_index, vertex_index, vertex_position);
+        glm_vec3_add(vertex_position, nudge, vertex_position);
+        block_render_data_set_vertex_position(element_index, vertex_index, vertex_position);
       }
     }
-    else if (element->type == ElementType_Entity)
+    else if (type == ElementType_Entity)
     {
-      glm_vec3_add(util_get_vector_element(get_current_map()->entity_vertices, element->vertices_index), nudge,
-                   util_get_vector_element(get_current_map()->entity_vertices, element->vertices_index));
+      vec3 entity_position;
+      entity_render_data_get_position(element_index, entity_position);
+      glm_vec3_add(entity_position, nudge, entity_position);
+      entity_render_data_set_position(element_index, entity_position);
     }
   }
 }
@@ -248,68 +171,74 @@ void map_scale_selection(vec3 new_min, vec3 new_max)
   vec3 old_min, old_max;
   map_get_selection_bbox_world(old_min, old_max);
 
-  const uint32_t element_count = util_get_vector_element_count(get_current_map()->elements);
+  const uint32_t element_count = map_get_element_count();
   for (uint32_t element_index = 0; element_index < element_count; ++element_index)
   {
-    struct Element* element = util_get_vector_element(get_current_map()->elements, element_index);
-    if (!element->selected)
+    if (!map_is_element_selected(element_index))
     {
       continue;
     }
 
-    if (element->type == ElementType_Block)
+    const enum ElementType type = map_get_element_type(element_index);
+    if (type == ElementType_Block)
     {
-      struct BlockVertices* vertices =
-        util_get_vector_element(get_current_map()->block_vertices, element->vertices_index);
       for (uint32_t vertex_index = 0; vertex_index < VERTEX_COUNT_PER_BLOCK; ++vertex_index)
       {
-        scale_vertex(old_min, old_max, new_min, new_max, vertices->vertices[vertex_index].position);
+        vec3 vertex_position;
+        block_render_data_get_vertex_position(element_index, vertex_index, vertex_position);
+        scale_vertex(old_min, old_max, new_min, new_max, vertex_position);
+        block_render_data_set_vertex_position(element_index, vertex_index, vertex_position);
       }
 
       if (!get_texture_lock())
       {
-        update_block_uvs(element);
+        block_render_data_update_uvs(element_index);
       }
     }
-    else if (element->type == ElementType_Entity)
+    else if (type == ElementType_Entity)
     {
-      scale_vertex(old_min, old_max, new_min, new_max,
-                   util_get_vector_element(get_current_map()->entity_vertices, element->vertices_index));
+      vec3 entity_position;
+      entity_render_data_get_position(element_index, entity_position);
+      scale_vertex(old_min, old_max, new_min, new_max, entity_position);
+      entity_render_data_set_position(element_index, entity_position);
     }
   }
 }
 
 void map_rotate_selection(float degrees)
 {
-  const uint32_t element_count = util_get_vector_element_count(get_current_map()->elements);
+  const uint32_t element_count = map_get_element_count();
   for (uint32_t element_index = 0; element_index < element_count; ++element_index)
   {
-    struct Element* element = util_get_vector_element(get_current_map()->elements, element_index);
-    if (!element->selected || element->type != ElementType_Block)
+    // Only rotate selected blocks
+    if (!map_is_element_selected(element_index) || map_get_element_type(element_index) != ElementType_Block)
     {
       continue;
     }
 
     vec3 center;
-    map_get_block_center(element_index, center);
+    map_get_element_center(element_index, center);
 
-    struct BlockVertices* vertices =
-      util_get_vector_element(get_current_map()->block_vertices, element->vertices_index);
     for (uint32_t vertex_index = 0; vertex_index < VERTEX_COUNT_PER_BLOCK; ++vertex_index)
     {
+      vec3 vertex_position;
+      block_render_data_get_vertex_position(element_index, vertex_index, vertex_position);
+
       // Move to rotate around the center
-      glm_vec3_sub(vertices->vertices[vertex_index].position, center, vertices->vertices[vertex_index].position);
+      glm_vec3_sub(vertex_position, center, vertex_position);
 
       // Rotate
-      glm_vec3_rotate(vertices->vertices[vertex_index].position, glm_rad(degrees), GLM_YUP);
+      glm_vec3_rotate(vertex_position, glm_rad(degrees), GLM_YUP);
 
       // Move back to original position
-      glm_vec3_add(vertices->vertices[vertex_index].position, center, vertices->vertices[vertex_index].position);
+      glm_vec3_add(vertex_position, center, vertex_position);
+
+      block_render_data_set_vertex_position(element_index, vertex_index, vertex_position);
     }
 
     if (!get_texture_lock())
     {
-      update_block_uvs(element);
+      block_render_data_update_uvs(element_index);
     }
   }
 }

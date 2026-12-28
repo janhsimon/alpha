@@ -7,13 +7,13 @@
 
 struct Viewport;
 
+void map_select_element(uint32_t element_index);
+void map_select_elements_in_bbox(vec3 min, vec3 max);
+
 void map_deselect_element(uint32_t element_index);
 void map_deselect_all_elements();
 
-bool map_is_element_selected(uint32_t element_index);
-void map_select_element(uint32_t element_index);
 bool map_is_mouse_in_selection_bbox(struct Viewport* viewport, vec2 mouse_position);
-void map_select_elements_in_bbox(vec3 min, vec3 max);
 
 enum MapSelectionInfo
 {
