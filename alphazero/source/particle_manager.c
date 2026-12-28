@@ -11,6 +11,7 @@
 #include <stdint.h>
 
 #define MAX_PARTICLES 10000
+#define BULLET_HOLE_OFFSET 0.01f // A small offset to prevent depth-fighting between decals and map geometry
 
 struct ParticleSystem
 {
@@ -184,6 +185,11 @@ void spawn_bullet_hole(vec3 position, vec3 dir)
 
   versor q;
   quat_look_rotation(dir, local_up, q);
+
+  // Offset the bullet hole a little bit from the surface to prevent depth-fighting
+  glm_vec3_scale(dir, BULLET_HOLE_OFFSET, dir);
+  glm_vec3_add(position, dir, position);
+
   fire_particle_system(&bullet_hole, position, GLM_VEC3_ZERO, q);
 }
 
